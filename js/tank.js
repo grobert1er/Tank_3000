@@ -22,11 +22,17 @@ function tintRgb([r, g, b], delta) {
   return [clamp(r + delta), clamp(g + delta), clamp(b + delta)];
 }
 
+// Olive Ops tank palette and shield tiers (light olive to pale sand bubbles)
+const TANK_HULL = '#353f27';
+const TANK_DARK = '#1d2414';
+const TANK_HI = '#5d6a4a';
+const TANK_WHEEL = '#46523a';
+const UI_FONT = 'Bahnschrift, "Segoe UI", sans-serif';
 const SHIELD_COLORS = {
-  1: { fill: 'rgba(56, 189, 248, 0.14)', stroke: '#38bdf8' },
-  2: { fill: 'rgba(14, 165, 233, 0.16)', stroke: '#0284c7' },
-  3: { fill: 'rgba(99, 102, 241, 0.16)', stroke: '#6366f1' },
-  4: { fill: 'rgba(139, 92, 246, 0.18)', stroke: '#8b5cf6' },
+  1: { fill: 'rgba(205, 211, 184, 0.14)', stroke: '#cdd3b8' },
+  2: { fill: 'rgba(198, 220, 92, 0.15)', stroke: '#c6dc5c' },
+  3: { fill: 'rgba(230, 200, 105, 0.16)', stroke: '#e6c869' },
+  4: { fill: 'rgba(244, 246, 234, 0.2)', stroke: '#f4f6ea' },
 };
 
 export class Tank {
@@ -192,7 +198,7 @@ export class Tank {
     this.shieldEnergy -= absorbed;
 
     if (absorbed > 0) {
-      game?.vfx?.spawnPopup(this.x, this.y - 12, `-${absorbed}`, '#0284c7');
+      game?.vfx?.spawnPopup(this.x, this.y - 12, `-${absorbed}`, '#6fc3e0');
       if (attacker && attacker !== this) {
         const pts = Math.round(absorbed * 40);
         attacker.data.score += pts;
@@ -202,7 +208,7 @@ export class Tank {
 
     if (this.shieldEnergy <= 0) {
       this.disableShield();
-      game?.vfx?.spawnPopup(this.x, this.y - 22, 'SHIELD BREAK', '#0ea5e9');
+      game?.vfx?.spawnPopup(this.x, this.y - 22, 'SHIELD BREAK', '#6fc3e0');
       if (overflow > 0) {
         // Overflow is already scaled by Sudden Death multiplier; pass alreadyScaled=true
         this.damage(overflow, attacker, false, game, true);
@@ -239,7 +245,7 @@ export class Tank {
       this.data.energy = 0;
     }
 
-    game?.vfx?.spawnPopup(this.x, this.y - 2, `-${actualDmg}`, isFall ? '#f59e0b' : '#ef4444');
+    game?.vfx?.spawnPopup(this.x, this.y - 2, `-${actualDmg}`, isFall ? '#e6c869' : '#f0675a');
 
     if (attacker && attacker !== this) {
       const dmgPts = actualDmg * 100;
@@ -254,10 +260,10 @@ export class Tank {
         if (game?.isScoreLeader?.(this.tankNumber)) {
           attacker.data.score += LEADER_BOUNTY;
           attacker.data.total_score += LEADER_BOUNTY;
-          game.vfx?.spawnPopup(attacker.x, attacker.y - 16, `BOUNTY +$${LEADER_BOUNTY}`, '#d97706', true);
+          game.vfx?.spawnPopup(attacker.x, attacker.y - 16, `BOUNTY +$${LEADER_BOUNTY}`, '#e6c869', true);
           game.showToast?.(
             `LEADER BOUNTY! ${attacker.data.name} +$${LEADER_BOUNTY}`,
-            '#d97706',
+            '#e6c869',
             70
           );
         }
@@ -558,7 +564,7 @@ export class Tank {
     game.sound.play(SOUNDS.TANK_EXPLODE, { volume: 0.9, minIntervalMs: 50 });
   }
 
-  // Clean Paper-Cut tank renderer with soft shadow, double-ring shield, and overhead micro HP/nameplate
+  // Olive Ops round tank (dome in player colour, olive hull, dark track), flat shield bubble and label pill
   render(ctx, game = null) {
     if (this.dead || !this.visible || this.dying) return;
 
@@ -574,7 +580,7 @@ export class Tank {
     // 1. Parachute canopy above tank
     if (this.parOut) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.strokeStyle = 'rgba(20, 26, 14, 0.55)';
       ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.moveTo(-7, -14);
@@ -585,12 +591,12 @@ export class Tank {
       ctx.lineTo(0, -3);
       ctx.stroke();
 
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#f4f6ea';
       ctx.beginPath();
       ctx.arc(0, -14, 8.5, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#f97316';
+      ctx.fillStyle = '#ef6a3a';
       ctx.beginPath();
       ctx.arc(0, -14, 8.5, Math.PI + 0.85, -0.85);
       ctx.lineTo(0, -14);
@@ -599,60 +605,72 @@ export class Tank {
       ctx.restore();
     }
 
-    // 2. Soft elliptical contact shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+    // 2. Soft contact shadow
+    ctx.fillStyle = 'rgba(20, 26, 14, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(0, 3.8, 9.2, 1.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3.9, 9.6, 1.7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Articulated barrel with crisp recoil kickback
+    // 3. Barrel (dark olive) with recoil kickback
     const recoil = this.barrelPlaying ? Math.sin((this.barrelFrame / 15) * Math.PI) * 2.2 : 0;
     const rad = (this.rotace * Math.PI) / 180;
     ctx.save();
-    ctx.translate(0, -1.6);
+    ctx.translate(0, -3.6);
     ctx.rotate(rad);
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = TANK_DARK;
     ctx.lineWidth = 2.0;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(-(10.2 - recoil), 0);
+    ctx.lineTo(-(10.6 - recoil), 0);
     ctx.stroke();
+    // Muzzle flash right after firing
+    if (this.barrelPlaying && this.barrelFrame < 4) {
+      ctx.fillStyle = '#e6c869';
+      ctx.beginPath();
+      ctx.arc(-(11.6 - recoil), 0, 2.6 - this.barrelFrame * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // 4. Sleek Paper-Cut faceted tank hull & bright turret cap
+    // 4. Round dome in the player colour, olive hull, dark track with wheels
     ctx.fillStyle = bodyCol;
     ctx.beginPath();
-    ctx.moveTo(-8.2, 1.0);
-    ctx.lineTo(-6.2, -3.2);
-    ctx.lineTo(6.2, -3.2);
-    ctx.lineTo(8.2, 1.0);
+    ctx.arc(0, -2.4, 4.1, Math.PI, 0);
     ctx.closePath();
     ctx.fill();
-
-    // Subtle shaded bottom bevel
-    ctx.fillStyle = darkCol;
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(-7.8, 0.0, 15.6, 1.1);
-    ctx.globalAlpha = 1;
-
-    // Turret dome
-    ctx.fillStyle = turretCol;
+    ctx.fillStyle = 'rgba(20, 26, 14, 0.3)';
     ctx.beginPath();
-    ctx.moveTo(-3.8, -3.1);
-    ctx.lineTo(-2.5, -5.6);
-    ctx.lineTo(2.5, -5.6);
-    ctx.lineTo(3.8, -3.1);
+    ctx.arc(-1.1, -4.3, 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = TANK_HULL;
+    ctx.beginPath();
+    ctx.moveTo(-8.2, 0.6);
+    ctx.lineTo(-6.4, -2.6);
+    ctx.lineTo(6.4, -2.6);
+    ctx.lineTo(8.2, 0.6);
     ctx.closePath();
     ctx.fill();
-
-    // Rounded dark-slate treads
-    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = TANK_HI;
+    ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.roundRect(-7.6, 1.0, 15.2, 2.5, 1.25);
-    ctx.fill();
+    ctx.moveTo(-6.2, -2.3);
+    ctx.lineTo(6.2, -2.3);
+    ctx.stroke();
 
-    // 5. Double-ring Paper-Cut Shield dome
+    ctx.fillStyle = TANK_DARK;
+    ctx.beginPath();
+    ctx.roundRect(-8.8, 0.2, 17.6, 3.6, 1.8);
+    ctx.fill();
+    ctx.fillStyle = TANK_WHEEL;
+    for (const wx of [-5.7, -1.9, 1.9, 5.7]) {
+      ctx.beginPath();
+      ctx.arc(wx, 2.0, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Shield bubble (flat, light rim + highlight arc)
     if (this.shActive) {
       const sc = SHIELD_COLORS[this.shieldTier] || SHIELD_COLORS[1];
       const pct = Math.max(0.15, Math.min(1, this.shieldEnergy / (this.shieldMax || 1)));
@@ -660,66 +678,87 @@ export class Tank {
       ctx.globalAlpha = 0.35 + pct * 0.65;
       ctx.fillStyle = sc.fill;
       ctx.strokeStyle = sc.stroke;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(0, -1, SHIELD_RADIUS, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-      ctx.lineWidth = 0.85;
-      ctx.setLineDash([3.5, 3.5]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, -1, SHIELD_RADIUS - 2.8, 0, Math.PI * 2);
+      ctx.arc(0, -1, SHIELD_RADIUS - 3, Math.PI * 1.15, Math.PI * 1.45);
       ctx.stroke();
-      ctx.setLineDash([]);
       ctx.restore();
     }
 
-    // 6. Overhead micro HP/Shield bar & player nameplate
-    const barY = this.shActive ? -(SHIELD_RADIUS + 8) : -14.5;
-    const barW = 24;
-    const barH = 2.8;
+    // 6. Overhead label: dark olive pill with colour dot, name and HP bar (shield bar above when active)
+    const topY = this.shActive ? -(SHIELD_RADIUS + 3) : -9;
     const hpPct = Math.max(0, Math.min(1, this.data.energy / (this.data.max_energy || 100)));
-    const hpCol = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#f59e0b' : '#ef4444';
-
-    // Shield mini-bar above HP bar when active
-    if (this.shActive && this.shieldMax > 0) {
-      const shPct = Math.max(0, Math.min(1, this.shieldEnergy / this.shieldMax));
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
-      ctx.beginPath();
-      ctx.roundRect(-barW / 2, barY - 3.6, barW, 2.2, 1.1);
-      ctx.fill();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.roundRect(-barW / 2, barY - 3.6, barW * shPct, 2.2, 1.1);
-      ctx.fill();
-    }
-
-    // HP track & fill
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+    const hpCol = hpPct > 0.25 ? '#c6dc5c' : '#f0675a';
+    const label = this.data.name;
+    ctx.font = `700 5.6px ${UI_FONT}`;
+    const nameW = Math.min(48, ctx.measureText(label).width);
+    const barW = 12;
+    const pillW = 2.2 + 3.4 + 1.6 + nameW + 2 + barW + 2.4;
+    const pillH = 7.2;
+    const pillY = topY - pillH;
+    const px = -pillW / 2;
+    ctx.fillStyle = isActive ? 'rgba(31, 38, 22, 0.94)' : 'rgba(31, 38, 22, 0.8)';
     ctx.beginPath();
-    ctx.roundRect(-barW / 2, barY, barW, barH, 1.4);
+    ctx.roundRect(px, pillY, pillW, pillH, pillH / 2);
+    ctx.fill();
+    if (isActive) {
+      ctx.strokeStyle = '#c6dc5c';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.arc(px + 2.2 + 1.7, pillY + pillH / 2, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f4f6ea';
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px + 7.2, pillY, nameW, pillH);
+    ctx.clip();
+    ctx.fillText(label, px + 7.2, pillY + pillH / 2 + 0.2);
+    ctx.restore();
+    const bx = px + 7.2 + nameW + 2;
+    const by = pillY + pillH / 2 - 0.8;
+    ctx.fillStyle = '#46523a';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, 1.6, 0.8);
     ctx.fill();
     if (hpPct > 0) {
       ctx.fillStyle = hpCol;
       ctx.beginPath();
-      ctx.roundRect(-barW / 2, barY, Math.max(2, barW * hpPct), barH, 1.4);
+      ctx.roundRect(bx, by, Math.max(1.2, barW * hpPct), 1.6, 0.8);
       ctx.fill();
     }
-
-    // Player nameplate above bar
-    const nameY = this.shActive ? barY - 7.5 : barY - 4.2;
-    ctx.font = `${isActive ? '800' : '600'} 7px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-    const label = isActive ? `▾ ${this.data.name}` : this.data.name;
-    ctx.strokeText(label, 0, nameY);
-    ctx.fillStyle = isActive ? '#0f172a' : '#334155';
-    ctx.fillText(label, 0, nameY);
+    if (this.shActive && this.shieldMax > 0) {
+      const shPct = Math.max(0, Math.min(1, this.shieldEnergy / this.shieldMax));
+      ctx.fillStyle = 'rgba(31, 38, 22, 0.8)';
+      ctx.beginPath();
+      ctx.roundRect(-barW, pillY - 3, barW * 2, 2.2, 1.1);
+      ctx.fill();
+      ctx.fillStyle = '#cdd3b8';
+      ctx.beginPath();
+      ctx.roundRect(-barW + 0.4, pillY - 2.6, (barW * 2 - 0.8) * shPct, 1.4, 0.7);
+      ctx.fill();
+    }
+    // Active-turn chevron under the pill
+    if (isActive) {
+      ctx.fillStyle = '#c6dc5c';
+      ctx.beginPath();
+      ctx.moveTo(-1.8, topY + 0.6);
+      ctx.lineTo(1.8, topY + 0.6);
+      ctx.lineTo(0, topY + 2.4);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.restore();
   }

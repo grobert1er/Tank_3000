@@ -77,8 +77,8 @@ export class Projectile {
     this.trailRibbon = game.vfx.createTrailRibbon({
       isNuke,
       isHeavy,
-      col: isWarm ? '#ffedd5' : '#ffffff',
-      emberCol: isNuke ? '#f97316' : '#fb923c',
+      col: isWarm ? '#ffedd5' : '#f4f6ea',
+      emberCol: isNuke ? '#ef6a3a' : '#f6a37f',
     });
     // Monotonic anchor strictly behind the first tail point (never folds backwards on low-power shots!)
     if (firstX !== null && firstY !== null) {
@@ -437,8 +437,8 @@ export class Projectile {
 
     if (this.isRoller) {
       const r = this.spec.f6w >= 150 ? 4.2 : this.spec.f6w >= 85 ? 3.3 : 2.5;
-      ctx.fillStyle = this.uphill ? '#0284c7' : '#334155';
-      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = this.uphill ? '#6fc3e0' : '#353f27';
+      ctx.strokeStyle = '#f4f6ea';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.arc(0, -r * 0.4, r, 0, Math.PI * 2);
@@ -446,7 +446,7 @@ export class Projectile {
       ctx.stroke();
       // Rotating highlight dot
       const spin = (this.x * 0.25) % (Math.PI * 2);
-      ctx.fillStyle = this.uphill ? '#bae6fd' : '#f97316';
+      ctx.fillStyle = this.uphill ? '#e6ead4' : '#ef6a3a';
       ctx.beginPath();
       ctx.arc(Math.cos(spin) * r * 0.45, -r * 0.4 + Math.sin(spin) * r * 0.45, r * 0.32, 0, Math.PI * 2);
       ctx.fill();
@@ -467,7 +467,7 @@ export class Projectile {
     ctx.fill();
 
     // Crisp Paper-Cut warhead body
-    ctx.fillStyle = isNuke ? '#1e293b' : this.spec.kind === 'funky' || this.spec.kind === 'death' ? '#dc2626' : '#0f172a';
+    ctx.fillStyle = isNuke ? '#2a3320' : this.spec.kind === 'funky' || this.spec.kind === 'death' ? '#f0675a' : '#1d2414';
     ctx.beginPath();
     ctx.moveTo(len * 0.65, 0);
     ctx.lineTo(-len * 0.45, -rad);
@@ -477,7 +477,7 @@ export class Projectile {
     ctx.fill();
 
     // Accent nose tip
-    ctx.fillStyle = isNuke ? '#facc15' : '#f97316';
+    ctx.fillStyle = isNuke ? '#facc15' : '#ef6a3a';
     ctx.beginPath();
     ctx.arc(len * 0.42, 0, rad * 0.55, 0, Math.PI * 2);
     ctx.fill();
@@ -559,9 +559,9 @@ export class AirStrikeController {
     if (this.launched || this.done) return;
     ctx.save();
     // Clean Paper-Cut vertical target preview band + directional plane indicator
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+    ctx.fillStyle = 'rgba(240, 103, 90, 0.14)';
     ctx.fillRect(this.cursorX - 42, 0, 84, STAGE_H);
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+    ctx.strokeStyle = 'rgba(240, 103, 90, 0.72)';
     ctx.lineWidth = 1.2;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -575,7 +575,7 @@ export class AirStrikeController {
     ctx.translate(this.cursorX, Math.max(48, Math.min(STAGE_H - 40, this.cursorY)));
     const dir = this.uhel === 180 ? -1 : 1;
     ctx.scale(dir, 1);
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#1d2414';
     ctx.beginPath();
     ctx.moveTo(14, 0);
     ctx.lineTo(-10, -5);
@@ -583,7 +583,7 @@ export class AirStrikeController {
     ctx.lineTo(-10, 5);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = '#f0675a';
     ctx.beginPath();
     ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
     ctx.fill();
@@ -645,8 +645,8 @@ export class TeleportController {
     if (!this.picked) {
       // Clean Paper-Cut teleport destination reticle
       ctx.translate(this.cursorX, this.cursorY);
-      ctx.strokeStyle = '#0284c7';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.strokeStyle = '#6fc3e0';
+      ctx.fillStyle = 'rgba(111, 195, 224, 0.16)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -663,9 +663,9 @@ export class TeleportController {
       ctx.translate(this.x, this.y);
       const t = this.frame < 24 ? this.frame / 24 : (48 - this.frame) / 24;
       const r = Math.max(2, 18 * Math.sin(Math.min(1, t) * Math.PI));
-      ctx.fillStyle = `rgba(56, 189, 248, ${(0.25 * t).toFixed(2)})`;
+      ctx.fillStyle = `rgba(111, 195, 224, ${(0.25 * t).toFixed(2)})`;
       ctx.fillRect(-r * 0.7, -this.y, r * 1.4, this.y + 8);
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = '#6fc3e0';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);

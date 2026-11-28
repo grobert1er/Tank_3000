@@ -235,7 +235,7 @@ export class TankGame {
     this.turnTimerSec = [0, 20, 30].includes(s) ? s : 0;
   }
 
-  showToast(text, color = '#0284c7', frames = 65) {
+  showToast(text, color = '#6fc3e0', frames = 65) {
     this.bannerToast = { text, color, frames };
   }
 
@@ -446,11 +446,11 @@ export class TankGame {
       survivor.data.total_score += ROUND_WIN_BONUS;
       this.showToast(
         `${survivor.data.name} WINS! +$${ROUND_WIN_BONUS.toLocaleString()} · Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`,
-        '#16a34a',
+        '#c6dc5c',
         75
       );
     } else {
-      this.showToast(`DRAW ROUND! Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`, '#d97706', 70);
+      this.showToast(`DRAW ROUND! Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`, '#e6c869', 70);
     }
   }
 
@@ -482,7 +482,7 @@ export class TankGame {
       }
       spawnAirStrikeBombs(this, strike);
     }
-    this.showToast('AIR STRIKE IMPACT!', '#dc2626', 45);
+    this.showToast('AIR STRIKE IMPACT!', '#f0675a', 45);
     return true;
   }
 
@@ -514,7 +514,7 @@ export class TankGame {
     this.roundTurns += 1;
     const newMult = this.getDamageMultiplier();
     if (newMult > prevMult) {
-      this.showToast(`SUDDEN DEATH! ${newMult.toFixed(1)}× DAMAGE`, '#ea580c', 70);
+      this.showToast(`SUDDEN DEATH! ${newMult.toFixed(1)}× DAMAGE`, '#c9522a', 70);
     }
 
     this.turnTicksLeft = this.turnTimerSec > 0 ? this.turnTimerSec * FPS : 0;
@@ -641,7 +641,7 @@ export class TankGame {
     const healed = Math.round(t.data.energy) - before;
     t.data.specials[1] = Math.max(0, t.data.specials[1] - 1);
     if (healed > 0) {
-      this.vfx.spawnPopup(t.x, t.y - 8, `+${healed} HP`, '#16a34a');
+      this.vfx.spawnPopup(t.x, t.y - 8, `+${healed} HP`, '#c6dc5c');
     }
     this.sound.play(SOUNDS.UI_CLICK, { volume: 0.7 });
     if (!fromRemote && this.mode === 'online') {
@@ -1034,7 +1034,7 @@ export class TankGame {
           this._shopNextPlayer();
         }
       }
-      this.showToast(`Loaded Save (Round ${this.gameRound} Shop)`, '#16a34a', 65);
+      this.showToast(`Loaded Save (Round ${this.gameRound} Shop)`, '#c6dc5c', 65);
       this._notifyStatus();
       return;
     }
@@ -1092,7 +1092,7 @@ export class TankGame {
       };
     }
     this.nextTank = this.turnOrder.length ? this.turnOrder[this.turnIdx % this.turnOrder.length] : null;
-    this.showToast(`Loaded Save (Round ${this.gameRound})`, '#16a34a', 65);
+    this.showToast(`Loaded Save (Round ${this.gameRound})`, '#c6dc5c', 65);
     this._notifyStatus();
   }
 
@@ -1122,7 +1122,7 @@ export class TankGame {
         this._openShop(true);
       }
       if (snap.forceImmediate) {
-        this.showToast('Synced with host!', '#16a34a', 50);
+        this.showToast('Synced with host!', '#c6dc5c', 50);
       }
       this._notifyStatus();
       return;
@@ -1211,7 +1211,7 @@ export class TankGame {
       this.activeTank.onTurnStart();
     }
     if (snap.forceImmediate) {
-      this.showToast('Synced with host!', '#16a34a', 50);
+      this.showToast('Synced with host!', '#c6dc5c', 50);
     }
     this._notifyStatus();
   }
@@ -1302,7 +1302,7 @@ export class TankGame {
         );
         if (idx >= 0) this.pendingStrikes.splice(idx, 1);
         spawnAirStrikeBombs(this, msg.strike);
-        this.showToast('AIR STRIKE IMPACT!', '#dc2626', 45);
+        this.showToast('AIR STRIKE IMPACT!', '#f0675a', 45);
       }
       return;
     }
@@ -1646,7 +1646,7 @@ export class TankGame {
         } else if (this.teleport && !this.teleport.picked) {
           this.confirmTeleport(this.teleport.cursorX, this.teleport.cursorY);
         } else if (this.activeTank.playing) {
-          this.showToast(`${this.activeTank.data.name} time up! Auto-firing...`, '#ea580c', 45);
+          this.showToast(`${this.activeTank.data.name} time up! Auto-firing...`, '#c9522a', 45);
           this.fireCurrentTank();
         }
       }
@@ -1877,7 +1877,7 @@ export class TankGame {
         const pulse = 0.5 + 0.5 * Math.sin(((s.pulse || 0) / 30) * Math.PI * 2);
         const groundY = Math.min(STAGE_H - 12, this.terrain.topY(s.targetX));
         ctx.save();
-        ctx.fillStyle = `rgba(239, 68, 68, ${(0.09 + pulse * 0.12).toFixed(3)})`;
+        ctx.fillStyle = `rgba(240, 103, 90, ${(0.09 + pulse * 0.12).toFixed(3)})`;
         ctx.fillRect(s.targetX - 42, -120, 84, STAGE_H + 140);
 
         ctx.strokeStyle = `rgba(220, 38, 38, ${(0.45 + pulse * 0.4).toFixed(3)})`;
@@ -1894,19 +1894,19 @@ export class TankGame {
         // Pulsing flare ring on ground
         ctx.beginPath();
         ctx.arc(s.targetX, groundY - 2, 4 + pulse * 4, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(239, 68, 68, ${(0.8 - pulse * 0.4).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(240, 103, 90, ${(0.8 - pulse * 0.4).toFixed(3)})`;
         ctx.lineWidth = 1.4;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(s.targetX, groundY - 2, 2.6, 0, Math.PI * 2);
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = '#f0675a';
         ctx.fill();
 
         // Crisp pill badge
         const badgeY = Math.max(40, groundY - 26);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = '#f0675a';
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(s.targetX - 38, badgeY - 7, 76, 14, 7);
@@ -1914,7 +1914,7 @@ export class TankGame {
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#dc2626';
+        ctx.fillStyle = '#f0675a';
         ctx.font = '800 7.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1937,7 +1937,7 @@ export class TankGame {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(this.blik.x, cy);
-      ctx.fillStyle = this.blik.col || '#0284c7';
+      ctx.fillStyle = this.blik.col || '#6fc3e0';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
