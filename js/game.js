@@ -242,7 +242,7 @@ export class TankGame {
     this.turnTimerSec = [0, 20, 30].includes(s) ? s : 0;
   }
 
-  showToast(text, color = '#0284c7', frames = 65) {
+  showToast(text, color = '#6fc3e0', frames = 65) {
     this.bannerToast = { text, color, frames };
   }
 
@@ -459,11 +459,11 @@ export class TankGame {
       survivor.data.total_score += ROUND_WIN_BONUS;
       this.showToast(
         `${survivor.data.name} WINS! +$${ROUND_WIN_BONUS.toLocaleString()} · Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`,
-        '#16a34a',
+        '#c6dc5c',
         75
       );
     } else {
-      this.showToast(`DRAW ROUND! Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`, '#d97706', 70);
+      this.showToast(`DRAW ROUND! Stipend +$${ROUND_BASE_STIPEND.toLocaleString()}`, '#e6c869', 70);
     }
   }
 
@@ -495,7 +495,7 @@ export class TankGame {
       }
       spawnAirStrikeBombs(this, strike);
     }
-    this.showToast('AIR STRIKE IMPACT!', '#dc2626', 45);
+    this.showToast('AIR STRIKE IMPACT!', '#f0675a', 45);
     return true;
   }
 
@@ -527,7 +527,7 @@ export class TankGame {
     this.roundTurns += 1;
     const newMult = this.getDamageMultiplier();
     if (newMult > prevMult) {
-      this.showToast(`SUDDEN DEATH! ${newMult.toFixed(1)}× DAMAGE`, '#ea580c', 70);
+      this.showToast(`SUDDEN DEATH! ${newMult.toFixed(1)}× DAMAGE`, '#c9522a', 70);
     }
 
     this.turnTicksLeft = this.turnTimerSec > 0 ? this.turnTimerSec * FPS : 0;
@@ -654,7 +654,7 @@ export class TankGame {
     const healed = Math.round(t.data.energy) - before;
     t.data.specials[1] = Math.max(0, t.data.specials[1] - 1);
     if (healed > 0) {
-      this.vfx.spawnPopup(t.x, t.y - 8, `+${healed} HP`, '#16a34a');
+      this.vfx.spawnPopup(t.x, t.y - 8, `+${healed} HP`, '#c6dc5c');
     }
     this.sound.play(SOUNDS.UI_CLICK, { volume: 0.7 });
     if (!fromRemote && this.mode === 'online') {
@@ -1049,7 +1049,7 @@ export class TankGame {
           this._shopNextPlayer();
         }
       }
-      this.showToast(`Loaded Save (Round ${this.gameRound} Shop)`, '#16a34a', 65);
+      this.showToast(`Loaded Save (Round ${this.gameRound} Shop)`, '#c6dc5c', 65);
       this._notifyStatus();
       return;
     }
@@ -1107,7 +1107,7 @@ export class TankGame {
       };
     }
     this.nextTank = this.turnOrder.length ? this.turnOrder[this.turnIdx % this.turnOrder.length] : null;
-    this.showToast(`Loaded Save (Round ${this.gameRound})`, '#16a34a', 65);
+    this.showToast(`Loaded Save (Round ${this.gameRound})`, '#c6dc5c', 65);
     this._notifyStatus();
   }
 
@@ -1137,7 +1137,7 @@ export class TankGame {
         this._openShop(true);
       }
       if (snap.forceImmediate) {
-        this.showToast('Synced with host!', '#16a34a', 50);
+        this.showToast('Synced with host!', '#c6dc5c', 50);
       }
       this._notifyStatus();
       return;
@@ -1226,7 +1226,7 @@ export class TankGame {
       this.activeTank.onTurnStart();
     }
     if (snap.forceImmediate) {
-      this.showToast('Synced with host!', '#16a34a', 50);
+      this.showToast('Synced with host!', '#c6dc5c', 50);
     }
     this._notifyStatus();
   }
@@ -1317,7 +1317,7 @@ export class TankGame {
         );
         if (idx >= 0) this.pendingStrikes.splice(idx, 1);
         spawnAirStrikeBombs(this, msg.strike);
-        this.showToast('AIR STRIKE IMPACT!', '#dc2626', 45);
+        this.showToast('AIR STRIKE IMPACT!', '#f0675a', 45);
       }
       return;
     }
@@ -1661,7 +1661,7 @@ export class TankGame {
         } else if (this.teleport && !this.teleport.picked) {
           this.confirmTeleport(this.teleport.cursorX, this.teleport.cursorY);
         } else if (this.activeTank.playing) {
-          this.showToast(`${this.activeTank.data.name} time up! Auto-firing...`, '#ea580c', 45);
+          this.showToast(`${this.activeTank.data.name} time up! Auto-firing...`, '#c9522a', 45);
           this.fireCurrentTank();
         }
       }
@@ -1949,7 +1949,7 @@ export class TankGame {
         const pulse = 0.5 + 0.5 * Math.sin(((s.pulse || 0) / 30) * Math.PI * 2);
         const groundY = Math.min(STAGE_H - 12, this.terrain.topY(s.targetX));
         ctx.save();
-        ctx.fillStyle = `rgba(239, 68, 68, ${(0.09 + pulse * 0.12).toFixed(3)})`;
+        ctx.fillStyle = `rgba(240, 103, 90, ${(0.09 + pulse * 0.12).toFixed(3)})`;
         ctx.fillRect(s.targetX - 42, -120, 84, STAGE_H + 140);
 
         ctx.strokeStyle = `rgba(220, 38, 38, ${(0.45 + pulse * 0.4).toFixed(3)})`;
@@ -1966,19 +1966,19 @@ export class TankGame {
         // Pulsing flare ring on ground
         ctx.beginPath();
         ctx.arc(s.targetX, groundY - 2, 4 + pulse * 4, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(239, 68, 68, ${(0.8 - pulse * 0.4).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(240, 103, 90, ${(0.8 - pulse * 0.4).toFixed(3)})`;
         ctx.lineWidth = 1.4;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(s.targetX, groundY - 2, 2.6, 0, Math.PI * 2);
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = '#f0675a';
         ctx.fill();
 
         // Crisp pill badge
         const badgeY = Math.max(40, groundY - 26);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = '#f0675a';
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(s.targetX - 38, badgeY - 7, 76, 14, 7);
@@ -1986,7 +1986,7 @@ export class TankGame {
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#dc2626';
+        ctx.fillStyle = '#f0675a';
         ctx.font = '800 7.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -2014,7 +2014,7 @@ export class TankGame {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(this.blik.x, cy);
-      ctx.fillStyle = this.blik.col || '#0284c7';
+      ctx.fillStyle = this.blik.col || '#6fc3e0';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -2062,15 +2062,15 @@ export class TankGame {
     ctx.save();
     ctx.translate(px, py);
 
-    // Subtle frosted protractor dome
+    // Subtle olive protractor dome
     ctx.beginPath();
     ctx.arc(0, 0, r, Math.PI, Math.PI * 2);
-    ctx.fillStyle = isDragging ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.12)';
+    ctx.fillStyle = isDragging ? 'rgba(31, 38, 22, 0.34)' : 'rgba(31, 38, 22, 0.16)';
     ctx.fill();
 
     // Crisp outer semicircle arc
-    ctx.strokeStyle = isDragging ? 'rgba(2, 132, 199, 0.78)' : 'rgba(15, 23, 42, 0.32)';
-    ctx.lineWidth = isDragging ? 1.3 : 1.0;
+    ctx.strokeStyle = isDragging ? 'rgba(198, 220, 92, 0.92)' : 'rgba(244, 246, 234, 0.45)';
+    ctx.lineWidth = isDragging ? 1.4 : 1.0;
     ctx.setLineDash(isDragging ? [] : [3, 3]);
     ctx.beginPath();
     ctx.arc(0, 0, r, Math.PI, Math.PI * 2);
@@ -2079,7 +2079,7 @@ export class TankGame {
 
     if (isDragging) {
       // Degree tick marks every 30°
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.strokeStyle = 'rgba(244, 246, 234, 0.45)';
       ctx.lineWidth = 0.85;
       for (let d = 0; d <= 180; d += 30) {
         const a = Math.PI + (d * Math.PI) / 180;
@@ -2091,8 +2091,8 @@ export class TankGame {
       }
 
       // Crisp dashed aim ray along current firing direction
-      ctx.strokeStyle = 'rgba(2, 132, 199, 0.9)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#c6dc5c';
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([3.5, 2.8]);
       ctx.beginPath();
       ctx.moveTo(dx * 11, dy * 11);
@@ -2101,8 +2101,8 @@ export class TankGame {
       ctx.setLineDash([]);
 
       // Aim handle dot on protractor rim
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0284c7';
+      ctx.fillStyle = '#1f2616';
+      ctx.strokeStyle = '#c6dc5c';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(dx * r, dy * r, 3.2, 0, Math.PI * 2);
@@ -2112,8 +2112,8 @@ export class TankGame {
       // Floating live degree pill cleanly positioned along aim ray
       const bx = dx * (r + 25);
       const by = dy * (r + 25);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-      ctx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
+      ctx.fillStyle = 'rgba(31, 38, 22, 0.94)';
+      ctx.strokeStyle = '#c6dc5c';
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(bx - 14, by - 6.5, 28, 13, 6.5);
@@ -2121,8 +2121,8 @@ export class TankGame {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '800 7.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillStyle = '#f4f6ea';
+      ctx.font = '700 7.5px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${Math.round(t.rotace)}°`, bx, by + 0.3);

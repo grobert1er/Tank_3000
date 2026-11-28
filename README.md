@@ -36,8 +36,9 @@ Verifies game assets, ES module links, and HTTP + WebSocket multiplayer server l
 
 ## Controls
 - **← / →**: Move tank (uses fuel) / flip Air Strike direction
-- **↑ / ↓**: Rotate cannon angle (or drag the HUD angle slider)
-- **PageUp / PageDown** or **W / S**: Adjust fire power (or drag the HUD power bar)
+- **↑ / ↓**: Rotate cannon angle (or drag the HUD angle dial)
+- **PageUp / PageDown** or **W / S**: Adjust fire power (or drag the HUD power ring)
 - **Q / E**: Cycle weapons (or click HUD arrows)
 - **Space**: Fire (or click HUD Fire button)
+- **Esc**: Pause (local matches freeze; online matches keep running)
 - **Mouse**: Interactive HUD controls (Repair, Parachutes, Teleport, Shields flyout, Quality, Shop)

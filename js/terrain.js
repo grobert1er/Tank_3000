@@ -1,64 +1,65 @@
-// Procedural terrain generator, Clean Paper-Cut full-viewport landscapes, tree physics, and crater carving
+// Procedural terrain generator, Olive Ops full-viewport landscapes, tree physics, and crater carving
 
 import { STAGE_W, STAGE_H } from './constants.js';
 
 export const BIOME_PALETTES = {
-  // 1: Snow Mountains (Alto-inspired crisp alpine palette)
+  // Olive Ops palettes: muted olive skies, flat layered ridges, light rim on the playable ground
+  // 1: Snow Mountains
   1: {
     name: 'Mountains',
-    skyTop: '#4e8bc4',
-    skyMid: '#b4dafb',
-    skyBot: '#edf6fc',
-    sun: '#fff7d6',
-    sunGlow: 'rgba(255, 247, 214, 0.35)',
-    mtnFar: '#86b5de',
-    mtnMid: '#6899c7',
-    mtnNear: '#5889b8',
-    ground: '#f4f8fc',
-    groundSub: '#dce8f3',
-    groundRim: '#ffffff',
-    scorch: '#cbd8e6',
-    treeDark: '#476f91',
-    treeLight: '#5a84a8',
-    cloud: 'rgba(255, 255, 255, 0.56)',
+    skyTop: '#a9bcc0',
+    skyMid: '#c9d3c6',
+    skyBot: '#e6ead4',
+    sun: '#f6f1c8',
+    sunGlow: 'rgba(246, 241, 200, 0.28)',
+    mtnFar: '#c4cdc0',
+    mtnMid: '#a6b29c',
+    mtnNear: '#8a9a78',
+    ground: '#7d8c5c',
+    groundSub: '#46523a',
+    groundRim: '#f4f6ea',
+    scorch: '#5a4a32',
+    treeDark: '#46523a',
+    treeLight: '#5d6a4a',
+    cloud: 'rgba(244, 246, 234, 0.55)',
   },
-  // 2: Forest Hills (silky atmospheric turquoise-to-meadow)
+  // 2: Forest Hills
   2: {
     name: 'Forest',
-    skyTop: '#4796c9',
-    skyMid: '#a7d9f4',
-    skyBot: '#e5f3e9',
-    sun: '#fff5c2',
-    sunGlow: 'rgba(255, 245, 194, 0.35)',
-    mtnFar: '#72a89d',
-    mtnMid: '#568d82',
-    mtnNear: '#477b70',
-    ground: '#61a35a',
-    groundSub: '#4a8546',
-    groundRim: '#88c979',
-    scorch: '#5c6b47',
-    treeDark: '#2f6139',
-    treeLight: '#417a4b',
-    cloud: 'rgba(255, 255, 255, 0.54)',
+    skyTop: '#b3c19a',
+    skyMid: '#cfd8b8',
+    skyBot: '#e6ead4',
+    sun: '#f6f1c8',
+    sunGlow: 'rgba(246, 241, 200, 0.28)',
+    mtnFar: '#a2ae8b',
+    mtnMid: '#93a173',
+    mtnNear: '#83935f',
+    ground: '#6f8240',
+    groundSub: '#3a4722',
+    groundRim: '#b4c776',
+    scorch: '#4e3f28',
+    treeDark: '#3e4b22',
+    treeLight: '#4d5c2c',
+    cloud: 'rgba(244, 246, 234, 0.5)',
   },
-  // 3: Desert Dunes (warm sunlit horizon)
+  // 3: Desert Dunes
   3: {
     name: 'Desert',
-    skyTop: '#5c93c7',
-    skyMid: '#e8c89c',
-    skyBot: '#fbe8c8',
-    sun: '#fff0b3',
-    sunGlow: 'rgba(255, 238, 170, 0.4)',
-    mtnFar: '#cfa57a',
-    mtnMid: '#b5885c',
-    mtnNear: '#a0744a',
-    ground: '#e7c896',
-    groundSub: '#d1ac74',
-    groundRim: '#f6e2bd',
-    scorch: '#b38d62',
-    treeDark: '#738240',
-    treeLight: '#88994d',
-    cloud: 'rgba(255, 250, 240, 0.48)',
+    skyTop: '#e4c98f',
+    skyMid: '#eedbb0',
+    skyBot: '#f6ecd0',
+    sun: '#fff3cf',
+    sunGlow: 'rgba(255, 243, 207, 0.32)',
+    mtnFar: '#e2c690',
+    mtnMid: '#d9b87d',
+    mtnNear: '#d0aa6a',
+    ground: '#c99a55',
+    groundSub: '#8f6630',
+    groundRim: '#f2d9a0',
+    scorch: '#6e4a22',
+    treeDark: '#6b7a3a',
+    treeLight: '#7d8c46',
+    cloud: 'rgba(255, 248, 230, 0.45)',
   },
 };
 
@@ -503,7 +504,7 @@ export class Terrain {
 
       // Gentle atmospheric wash only during battle to distinguish out-of-bounds wings
       if (showArenaBounds) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.04)';
+        ctx.fillStyle = 'rgba(20, 26, 14, 0.04)';
         ctx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), bottom);
       }
       ctx.restore();
@@ -582,7 +583,7 @@ export class Terrain {
 
     // 5. Delicate arena boundary markers at x=0 and x=550 during battle when viewport extends beyond playfield
     if (showArenaBounds && (left < -4 || right > STAGE_W + 4)) {
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.strokeStyle = 'rgba(20, 26, 14, 0.14)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 5]);
       ctx.beginPath();

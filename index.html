@@ -4,45 +4,42 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tank 3000</title>
-  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
   <div id="viewport-root">
-    <!-- Full-Viewport HiDPI Clean Paper-Cut Canvas -->
+    <!-- Full-viewport HiDPI canvas (Olive Ops) -->
     <canvas id="game-canvas"></canvas>
 
     <!-- Floating Top-Right Utility Pills (Title / Local Setup / Shop) -->
-    <div id="menu-util-bar" class="util-pills">
-      <button id="btn-menu-home" class="glass-pill icon-pill" type="button" hidden title="Return to Title Screen">← Title</button>
-      <button id="btn-menu-resync" class="glass-pill icon-pill accent-soft" type="button" hidden title="Resync match state with host">🔄 Resync</button>
-      <button id="btn-menu-saves" class="glass-pill icon-pill" type="button" hidden title="Save or Resume a Mid-Game Match">💾 Saves</button>
-      <button id="btn-menu-mute" class="glass-pill icon-pill" type="button" title="Toggle Sound">🔊</button>
-      <button id="btn-menu-controls" class="glass-pill icon-pill" type="button" title="Keyboard & HUD Controls">?</button>
-      <button id="btn-menu-fullscreen" class="glass-pill icon-pill" type="button" title="Toggle Fullscreen (F)">⛶</button>
+    <div id="menu-util-bar" class="util-pills zl">
+      <button id="btn-menu-home" class="iconbtn" type="button" hidden title="Return to Title Screen"><span data-ic="home"></span></button>
+      <button id="btn-menu-resync" class="iconbtn accent" type="button" hidden title="Resync match state with host"><span data-ic="sync"></span></button>
+      <button id="btn-menu-saves" class="iconbtn" type="button" hidden title="Save or Resume a Mid-Game Match"><span data-ic="save"></span></button>
+      <button id="btn-menu-mute" class="iconbtn" type="button" title="Toggle Sound"><span data-ic="sound"></span></button>
+      <button id="btn-menu-controls" class="iconbtn" type="button" title="Keyboard & HUD Controls"><span data-ic="keys"></span></button>
+      <button id="btn-menu-fullscreen" class="iconbtn" type="button" title="Toggle Fullscreen (F)"><span data-ic="full"></span></button>
     </div>
 
     <!-- ==================== 1. TITLE SCREEN OVERLAY ==================== -->
-    <section id="screen-title" class="screen-layer">
+    <section id="screen-title" class="screen-layer zl">
       <div class="glass-card title-card">
         <div class="title-emblem" aria-hidden="true">
-          <svg viewBox="0 0 64 38" width="58" height="34">
-            <ellipse cx="32" cy="33" rx="22" ry="3.5" fill="rgba(15,23,42,0.14)"/>
-            <line x1="34" y1="15" x2="54" y2="6" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
-            <rect x="13" y="21" width="38" height="10" rx="5" fill="#1e293b"/>
-            <circle cx="20" cy="26" r="2.2" fill="#64748b"/>
-            <circle cx="32" cy="26" r="2.2" fill="#64748b"/>
-            <circle cx="44" cy="26" r="2.2" fill="#64748b"/>
-            <path d="M12 22 L17 15 L47 15 L52 22 Z" fill="#0284c7"/>
-            <path d="M22 15 L26 9 L39 9 L43 15 Z" fill="#38bdf8"/>
+          <svg viewBox="-24 -26 48 30" width="76" height="48">
+            <g transform="rotate(-35 0 -19)"><rect x="2" y="-21" width="21" height="4" rx="2" fill="#1d2414"/></g>
+            <path d="M-9 -15A9 8.5 0 0 1 9 -15Z" fill="#c6dc5c"/>
+            <path d="M-18 -8L-14 -15H14L18 -8Z" fill="#353f27"/>
+            <rect x="-20" y="-9" width="40" height="9" rx="4.5" fill="#1d2414"/>
+            <circle cx="-13" cy="-4.5" r="2.6" fill="#46523a"/><circle cx="-4.5" cy="-4.5" r="2.6" fill="#46523a"/><circle cx="4.5" cy="-4.5" r="2.6" fill="#46523a"/><circle cx="13" cy="-4.5" r="2.6" fill="#46523a"/>
           </svg>
         </div>
-        <h1 class="title-heading">TANK 3000</h1>
-        <p class="title-sub">Clean artillery strategy · Local &amp; Online multiplayer</p>
+        <h1 class="title-heading disp"><span>TANK</span> <span class="t2">3000</span></h1>
+        <p class="title-sub"><span data-ic="human"></span><span data-ic="bot"></span><span data-ic="online"></span></p>
         <div id="boot-status" class="boot-pill" hidden>Loading audio assets...</div>
 
         <div class="title-actions">
-          <button id="btn-title-local" class="pc-btn primary lg" type="button">Play Local</button>
-          <button id="btn-title-online" class="pc-btn dark lg" type="button">Online / LAN Multiplayer</button>
+          <button id="btn-title-local" class="pc-btn primary lg" type="button"><span data-ic="play"></span>Play</button>
+          <button id="btn-title-online" class="pc-btn dark lg" type="button"><span data-ic="online"></span>Online</button>
           <button id="btn-title-continue" class="pc-btn resume-btn" type="button" hidden>
             <span class="resume-top">Continue Auto-Save</span>
             <span id="title-continue-sub" class="resume-sub"></span>
@@ -50,26 +47,26 @@
         </div>
 
         <div class="title-footer-links">
-          <button id="btn-title-saves" class="pc-btn ghost sm" type="button">💾 Saved Matches</button>
-          <button id="btn-title-controls" class="pc-btn ghost sm" type="button">⌨ Controls</button>
+          <button id="btn-title-saves" class="pc-btn ghost sm" type="button" title="Saved matches"><span data-ic="save"></span></button>
+          <button id="btn-title-controls" class="pc-btn ghost sm" type="button" title="Controls"><span data-ic="keys"></span></button>
         </div>
       </div>
     </section>
 
     <!-- ==================== 2. LOCAL MATCH SETUP OVERLAY ==================== -->
-    <section id="screen-local-setup" class="screen-layer" hidden>
+    <section id="screen-local-setup" class="screen-layer zl" hidden>
       <div class="glass-card setup-card">
         <div class="card-head">
           <div>
-            <h2>Local Match Setup</h2>
-            <p class="card-sub">Configure battlefield, rules, and 2–5 human or AI commanders</p>
+            <h2 class="disp">Local match</h2>
+            
           </div>
-          <button id="btn-setup-back" class="pc-btn ghost sm" type="button">← Back</button>
+          <button id="btn-setup-back" class="pc-btn ghost sm" type="button" title="Back"><span data-ic="back"></span></button>
         </div>
 
         <div class="setup-settings-grid">
           <label class="setting-chip">
-            <span>Terrain</span>
+            <span data-ic="flag" title="Terrain"></span>
             <select id="setup-terrain">
               <option value="0" selected>Random</option>
               <option value="1">Snow Mountains</option>
@@ -78,14 +75,14 @@
             </select>
           </label>
           <label class="setting-chip">
-            <span>Rules</span>
+            <span data-ic="star" title="Rules"></span>
             <select id="setup-preset">
               <option value="balanced" selected>Balanced</option>
               <option value="classic">Classic / Chaos</option>
             </select>
           </label>
           <label class="setting-chip">
-            <span>Turn Timer</span>
+            <span data-ic="timer" title="Turn timer"></span>
             <select id="setup-timer">
               <option value="0" selected>Off</option>
               <option value="20">20 seconds</option>
@@ -97,215 +94,205 @@
         <div id="setup-players-list" class="setup-players-list"></div>
 
         <div class="setup-footer">
-          <button id="btn-setup-add-player" class="pc-btn ghost" type="button">+ Add Player / Bot</button>
-          <button id="btn-setup-start" class="pc-btn fire lg" type="button">Start Battle →</button>
+          <button id="btn-setup-add-player" class="pc-btn ghost" type="button" title="Add player or bot"><span data-ic="plus"></span><span data-ic="bot"></span></button>
+          <button id="btn-setup-start" class="pc-btn primary lg" type="button"><span data-ic="play"></span>Start</button>
         </div>
       </div>
     </section>
 
     <!-- ==================== 3. BATTLE HUD OVERLAY ==================== -->
-    <section id="hud-battle" class="hud-layer" hidden>
-      <!-- Top Floating Pills Bar -->
-      <div class="hud-top">
-        <!-- Top-Left: Active Player + Compact Utility Controls -->
-        <div class="hud-top-left">
-          <div class="glass-pill active-player-pill">
-            <span id="hud-player-dot" class="player-dot"></span>
-            <span id="hud-player-name" class="player-name">Player 1</span>
-            <span class="pill-sep"></span>
-            <span class="hp-chip" title="Tank Hull Energy">
-              <span class="hp-chip-bar"><span id="hud-hp-fill" class="hp-chip-fill"></span></span>
-              <span id="hud-hp-text" class="tabular">100</span>
-            </span>
-            <span id="hud-shield-chip" class="shield-chip" hidden title="Active Shield">🛡 <span id="hud-shield-val">100</span></span>
-            <span class="pill-sep"></span>
-            <span id="hud-cash" class="cash-text tabular">$4,000</span>
+    <section id="hud-battle" class="hud-layer zl" hidden>
+      <!-- Top-left: active player stats -->
+      <div class="hud-tl">
+        <div class="panel stats-panel">
+          <div class="who">
+            <span id="hud-player-dot" class="dot lg"></span>
+            <span id="hud-player-name" class="disp who-name">Player 1</span>
+            <span class="cash" title="Cash"><span data-ic="coin"></span><span id="hud-cash" class="num">4 000</span></span>
           </div>
-
-          <div class="hud-mini-bar">
-            <button id="btn-hud-menu" class="glass-pill mini-pill" type="button" title="Return to Title Screen">Menu</button>
-            <button id="btn-hud-saves" class="glass-pill mini-pill" type="button" title="Save or Load Match">💾 Saves</button>
-            <button id="btn-hud-online" class="glass-pill mini-pill" type="button" title="Online / LAN Lobby">Online</button>
-            <button id="btn-hud-controls" class="glass-pill mini-pill" type="button" title="Controls">?</button>
-            <button id="btn-hud-mute" class="glass-pill mini-pill" type="button" title="Toggle Sound">🔊</button>
-            <button id="btn-resync" class="glass-pill mini-pill accent-soft" type="button" hidden title="Force resync match state with host">🔄 Resync</button>
-            <button id="btn-fast-forward" class="glass-pill mini-pill warn-soft" type="button" hidden title="Speed up remaining bot battle (4x)">⏩ Skip Bots (4×)</button>
-            <button id="btn-away-bot" class="glass-pill mini-pill warn-soft" type="button" hidden title="Replace away player with an AI bot"></button>
+          <div class="gauge" title="Hull energy">
+            <span data-ic="heart"></span>
+            <span class="bar hp-bar"><i id="hud-hp-ghost" class="ghost"></i><i id="hud-hp-fill"></i></span>
+            <span id="hud-hp-text" class="num">100</span>
+          </div>
+          <div class="gauge" title="Fuel">
+            <span data-ic="fuel"></span>
+            <span class="bar"><i id="hud-fuel-fill" style="background:var(--sky-500)"></i></span>
+            <span id="dock-fuel-val" class="num">100</span>
+          </div>
+          <div id="hud-shield-chip" class="gauge" title="Active shield" hidden>
+            <span data-ic="shield"></span>
+            <span class="bar"><i id="hud-shield-fill" style="background:var(--olive-200)"></i></span>
+            <span id="hud-shield-val" class="num">100</span>
           </div>
         </div>
-
-        <!-- Top-Center: Round, Wind, Timer, Sudden Death & Event Banner -->
-        <div class="hud-top-center">
-          <div class="glass-pill wind-pill">
-            <span id="hud-round" class="round-tag">R1</span>
-            <span class="pill-sep"></span>
-            <span class="wind-wrap" title="Wind strength & direction">
-              <span id="hud-wind-arrow" class="wind-arrow">→</span>
-              <span class="wind-bar-track"><span id="hud-wind-bar" class="wind-bar-fill"></span></span>
-              <span id="hud-wind-val" class="wind-val tabular">0</span>
-            </span>
-            <span id="hud-timer-badge" class="timer-badge tabular" hidden>⏱ 20s</span>
-            <span id="hud-sd-badge" class="sd-badge" hidden>1.5× DMG</span>
-            <span id="hud-ff-badge" class="ff-badge" hidden>4×</span>
-          </div>
-          <div id="hud-banner" class="hud-banner" hidden></div>
-        </div>
-
-        <!-- Top-Right: Compact Live Scoreboard + Fullscreen Button -->
-        <div class="hud-top-right">
-          <div id="hud-scoreboard" class="glass-card scoreboard-card"></div>
-          <button id="btn-fullscreen" class="glass-pill icon-pill fs-btn" type="button" title="Toggle Fullscreen (F)">⛶</button>
+        <div class="hud-ctx">
+          <button id="btn-resync" class="iconbtn wide accent" type="button" hidden title="Force resync match state with host"><span data-ic="sync"></span></button>
+          <button id="btn-fast-forward" class="iconbtn wide warn" type="button" hidden title="Speed up remaining bot battle (4x)"><span data-ic="fast"></span><b>4×</b></button>
+          <button id="btn-away-bot" class="iconbtn wide warn" type="button" hidden title="Replace away player with an AI bot"></button>
         </div>
       </div>
 
-      <!-- Bottom-Center Floating Command Dock -->
-      <div class="hud-bottom">
-        <!-- Expandable Weapon Drawer Popover -->
-        <div id="weapon-drawer" class="glass-card popover-panel weapon-drawer" hidden>
-          <div class="popover-head">
-            <span>Select Weapon</span>
-            <span class="popover-hint">Q / E to cycle</span>
+      <!-- Top-center: round, wind, timer, sudden death; event banner below -->
+      <div class="hud-tc">
+        <div class="hud-tc-row">
+          <div class="panel chip" title="Round"><span data-ic="flag"></span><span id="hud-round" class="num">1</span></div>
+          <div class="panel chip" title="Wind">
+            <span data-ic="wind"></span>
+            <svg id="hud-wind-arrow" class="warrow" viewBox="0 0 36 22" aria-hidden="true"><path d="M2 8h22V2l10 9-10 9v-6H2z"/></svg>
+            <span id="hud-wind-val" class="num">0</span>
           </div>
-          <div id="weapon-drawer-grid" class="weapon-grid"></div>
+          <div id="hud-timer-badge" class="panel chip" hidden title="Turn timer">
+            <svg class="tring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" class="trk"/><circle id="hud-timer-arc" cx="18" cy="18" r="14" class="arc" transform="rotate(-90 18 18)"/></svg>
+            <span id="hud-timer-val" class="num">20</span>
+          </div>
+          <div id="hud-sd-badge" class="panel chip danger" hidden title="Sudden death damage"><span data-ic="skull"></span><span id="hud-sd-val" class="num">1.5×</span></div>
+          <div id="hud-ff-badge" class="panel chip warn" hidden><span data-ic="fast"></span><span class="num">4×</span></div>
+        </div>
+        <div id="hud-banner" class="hud-banner" hidden></div>
+      </div>
+
+      <!-- Top-right: utilities + live scoreboard -->
+      <div class="hud-tr">
+        <div class="hud-util">
+          <button id="btn-hud-pause" class="iconbtn" type="button" title="Pause (Esc)"><span data-ic="pause"></span></button>
+          <button id="btn-fullscreen" class="iconbtn" type="button" title="Toggle Fullscreen (F)"><span data-ic="full"></span></button>
+        </div>
+        <div id="hud-scoreboard" class="panel scoreboard"></div>
+      </div>
+
+      <!-- Bottom: left (drive, weapon, items) and right (angle, power, fire) clusters -->
+      <div id="command-dock" class="hud-bottom">
+        <div class="hud-bl">
+          <div id="weapon-drawer" class="panel popover weapon-drawer" hidden>
+            <div id="weapon-drawer-grid" class="weapon-grid"></div>
+          </div>
+          <div id="shield-popover" class="panel popover shield-popover" hidden>
+            <div class="popover-head"><span data-ic="shield"></span><span id="shield-popover-note" class="num">1</span></div>
+            <div id="shield-popover-list" class="shield-list"></div>
+          </div>
+
+          <div class="panel drive" title="Move tank (← / →)">
+            <button id="btn-drive-left" class="step" type="button" aria-label="Drive left"><span data-ic="left"></span></button>
+            <button id="btn-drive-right" class="step" type="button" aria-label="Drive right"><span data-ic="right"></span></button>
+          </div>
+
+          <div class="panel wsel">
+            <button id="btn-weapon-prev" class="step" type="button" title="Previous Weapon (Q)"><span data-ic="left"></span></button>
+            <button id="btn-weapon-drawer" class="big" type="button" title="Weapons (Q / E)">
+              <span id="dock-weapon-icon" class="wicon"></span>
+              <b id="dock-weapon-ammo" class="ammo num">∞</b>
+              <span id="dock-weapon-name" class="sr">Small missile</span>
+            </button>
+            <div id="hud-wstats" class="wst"></div>
+            <button id="btn-weapon-next" class="step" type="button" title="Next Weapon (E)"><span data-ic="right"></span></button>
+          </div>
+
+          <div class="panel itm">
+            <button id="btn-sp-para" class="k" type="button" title="Parachute"><span data-ic="chute"></span><span id="sp-para-cnt" class="num">2</span></button>
+            <button id="btn-sp-repair" class="k" type="button" title="Repair kit (+15)"><span data-ic="wrench"></span><span id="sp-repair-cnt" class="num">2</span></button>
+            <button id="btn-sp-shield" class="k" type="button" title="Shield (1 per round)"><span data-ic="shield"></span><span id="sp-shield-cnt" class="num">1</span></button>
+            <button id="btn-sp-tele" class="k" type="button" title="Teleport"><span data-ic="tele"></span><span id="sp-tele-cnt" class="num">0</span></button>
+          </div>
         </div>
 
-        <!-- Expandable Shield Selector Popover -->
-        <div id="shield-popover" class="glass-card popover-panel shield-popover" hidden>
-          <div class="popover-head">
-            <span>Deploy Shield</span>
-            <span id="shield-popover-note" class="popover-hint">1 per round</span>
+        <div class="hud-br">
+          <div id="angle-dial" class="panel dial" title="Cannon angle (↑ / ↓) · drag">
+            <svg class="g" viewBox="0 0 168 118" aria-hidden="true">
+              <path d="M18 96A66 66 0 0 1 150 96" class="trk"/>
+              <path id="dial-arc" d="M18 96A66 66 0 0 1 84 30" class="arc"/>
+              <g id="dial-ticks"></g>
+              <line id="dial-needle" x1="84" y1="96" x2="84" y2="68" class="needle"/>
+              <circle cx="84" cy="96" r="5" class="hub"/>
+            </svg>
+            <div id="dock-angle-val" class="v num">90°</div>
+            <input id="dock-angle-slider" class="sr" type="range" min="0" max="180" step="1" value="90" aria-label="Cannon angle">
           </div>
-          <div id="shield-popover-list" class="shield-list"></div>
-        </div>
-
-        <!-- Floating Command Dock Bar -->
-        <div id="command-dock" class="glass-card command-dock">
-          <!-- Drive / Fuel -->
-          <div class="dock-group fuel-group" title="Move tank left/right (← / →)">
-            <button id="btn-drive-left" class="dock-step-btn" type="button" aria-label="Drive left">◀</button>
-            <div class="fuel-readout">
-              <span class="dock-label">FUEL</span>
-              <span id="dock-fuel-val" class="dock-val tabular">100</span>
-            </div>
-            <button id="btn-drive-right" class="dock-step-btn" type="button" aria-label="Drive right">▶</button>
+          <div id="power-ring" class="gring" title="Fire power (W / S) · drag">
+            <svg class="g" viewBox="0 0 132 132" aria-hidden="true">
+              <circle cx="66" cy="66" r="54" class="trk"/>
+              <circle id="pow-lock" cx="66" cy="66" r="54" class="lock" transform="rotate(-90 66 66)"/>
+              <circle id="pow-arc" cx="66" cy="66" r="54" class="arc" transform="rotate(-90 66 66)"/>
+            </svg>
+            <div class="v num"><span data-ic="power"></span><span id="dock-power-val">50</span><span id="dock-maxpow-cap" class="cap"></span></div>
+            <input id="dock-power-slider" class="sr" type="range" min="0" max="100" step="1" value="50" aria-label="Fire power">
+            <span id="dock-power-lock" hidden></span>
           </div>
-
-          <div class="dock-divider"></div>
-
-          <!-- Angle Slider -->
-          <div class="dock-group slider-group" title="Cannon Angle (↑ / ↓)">
-            <div class="slider-top">
-              <span class="dock-label">ANGLE</span>
-              <span id="dock-angle-val" class="dock-val tabular">90°</span>
-            </div>
-            <input id="dock-angle-slider" class="pc-slider angle-slider" type="range" min="0" max="180" step="1" value="90" aria-label="Cannon angle">
-          </div>
-
-          <!-- Power Slider -->
-          <div class="dock-group slider-group" title="Fire Power (W / S or PgUp / PgDn)">
-            <div class="slider-top">
-              <span class="dock-label">POWER</span>
-              <span class="dock-val tabular"><span id="dock-power-val">50</span><span id="dock-maxpow-cap" class="maxpow-cap"></span></span>
-            </div>
-            <div class="power-slider-wrap">
-              <input id="dock-power-slider" class="pc-slider power-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Fire power">
-              <span id="dock-power-lock" class="power-lock-zone" hidden></span>
-            </div>
-          </div>
-
-          <div class="dock-divider"></div>
-
-          <!-- Weapon Selector + Drawer Trigger -->
-          <div class="dock-group weapon-group">
-            <button id="btn-weapon-prev" class="dock-step-btn" type="button" title="Previous Weapon (Q)">◀</button>
-            <button id="btn-weapon-drawer" class="weapon-pill-btn" type="button" title="Open Weapon Drawer">
-              <span id="dock-weapon-icon" class="weapon-svg-slot"></span>
-              <span id="dock-weapon-name" class="weapon-name">Small missile</span>
-              <span id="dock-weapon-ammo" class="ammo-badge tabular">∞</span>
-              <span class="drawer-caret">▴</span>
-            </button>
-            <button id="btn-weapon-next" class="dock-step-btn" type="button" title="Next Weapon (E)">▶</button>
-          </div>
-
-          <div class="dock-divider"></div>
-
-          <!-- Specials Quick Buttons (crisp geometric SVGs matching Armory Shop) -->
-          <div class="dock-group specials-group">
-            <button id="btn-sp-repair" class="sp-btn" type="button" title="Repair Kit (+15 HP)">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="8" y="3" width="4" height="14" rx="1.5" fill="#16a34a"/><rect x="3" y="8" width="14" height="4" rx="1.5" fill="#16a34a"/></svg>
-              <span id="sp-repair-cnt" class="sp-cnt tabular">2</span>
-            </button>
-            <button id="btn-sp-para" class="sp-btn" type="button" title="Toggle Parachute">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 10 A7 7 0 0 1 17 10 Z" fill="#f97316"/><path d="M5 10 L10 16 L15 10" fill="none" stroke="#334155" stroke-width="1.5"/></svg>
-              <span id="sp-para-cnt" class="sp-cnt tabular">2</span>
-            </button>
-            <button id="btn-sp-shield" class="sp-btn" type="button" title="Deploy Shield (1 per round)">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2.5 L16.5 5.2 L16.5 10.5 C16.5 14.3 13.6 16.8 10 18 C6.4 16.8 3.5 14.3 3.5 10.5 L3.5 5.2 Z" fill="#0284c7" fill-opacity="0.22" stroke="#0284c7" stroke-width="1.8"/></svg>
-              <span id="sp-shield-cnt" class="sp-cnt tabular">1</span>
-            </button>
-            <button id="btn-sp-tele" class="sp-btn" type="button" title="Teleport Tank">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="none" stroke="#0284c7" stroke-width="1.7"/><circle cx="10" cy="10" r="2.2" fill="#38bdf8"/><path d="M10 1.5 V4.5 M10 15.5 V18.5 M1.5 10 H4.5 M15.5 10 H18.5" stroke="#0284c7" stroke-width="1.5"/></svg>
-              <span id="sp-tele-cnt" class="sp-cnt tabular">0</span>
-            </button>
-          </div>
-
-          <!-- Primary FIRE CTA -->
-          <button id="btn-fire" class="pc-btn fire fire-cta" type="button" title="Fire Weapon (Space)">
-            <span>FIRE</span>
+          <button id="btn-fire" class="fire" type="button" title="Fire (Space)">
+            <span class="in"><span data-ic="missile"></span><span>FIRE</span></span>
           </button>
+        </div>
+      </div>
+
+      <!-- Pause overlay -->
+      <div id="screen-pause" class="overlay" hidden>
+        <div class="card pause-card">
+          <button id="btn-pause-resume" class="btn b-pri go" type="button" title="Resume (Esc)"><span data-ic="play"></span></button>
+          <div class="pgrid">
+            <button id="btn-hud-menu" class="tile" type="button" title="Title screen"><span data-ic="home"></span></button>
+            <button id="btn-hud-saves" class="tile" type="button" title="Save / load"><span data-ic="save"></span></button>
+            <button id="btn-hud-online" class="tile" type="button" title="Online / LAN lobby"><span data-ic="online"></span></button>
+            <button id="btn-hud-controls" class="tile" type="button" title="Controls"><span data-ic="keys"></span></button>
+            <button id="btn-hud-mute" class="tile" type="button" title="Sound"><span data-ic="sound"></span></button>
+            <button id="btn-pause-full" class="tile" type="button" title="Fullscreen (F)"><span data-ic="full"></span></button>
+          </div>
+          <div id="pause-note" class="pause-note" hidden><span data-ic="online"></span><span data-ic="play"></span></div>
+        </div>
+      </div>
+
+      <!-- Round end overlay -->
+      <div id="round-end" class="overlay" hidden>
+        <div class="card re-card">
+          <div id="re-head" class="re-head"></div>
+          <div id="re-rows" class="re-rows"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 4. BETWEEN-ROUND ARMORY SHOP OVERLAY ==================== -->
-    <section id="screen-shop" class="screen-layer" hidden>
-      <div class="glass-card shop-card">
-        <div class="shop-header">
-          <div class="shop-player-meta">
-            <span id="shop-player-dot" class="player-dot lg"></span>
-            <div>
-              <div class="shop-title-row">
-                <h2 id="shop-player-name">Player 1</h2>
-                <span id="shop-round-badge" class="round-chip">Round 1 Complete</span>
-              </div>
-              <p class="card-sub">Stock up on ordnance, shields, and permanent chassis upgrades</p>
+    <!-- ==================== 4. BETWEEN-ROUND ARMORY SHOP ==================== -->
+    <section id="screen-shop" class="screen-layer shop-layer zl" hidden>
+      <div class="sh">
+        <div class="sh-top">
+          <span id="shop-player-dot" class="dot xl"></span>
+          <h2 id="shop-player-name" class="disp">Player 1</h2>
+          <span id="shop-round-badge" class="chip-sm" title="Round"><span data-ic="flag"></span><span id="shop-round-num" class="num">1</span></span>
+          <div id="shop-toast" class="shop-toast" hidden></div>
+          <div id="shop-cash" class="sh-cash" title="Cash"><span data-ic="coin"></span><span id="shop-cash-val" class="num">4 000</span></div>
+        </div>
+        <div class="sh-mid">
+          <div class="sh-main">
+            <div class="tabs">
+              <span class="on" title="Weapons"><span data-ic="missile"></span><span id="shop-weapons-count" class="num">13</span></span>
+            </div>
+            <div id="shop-weapons-list" class="items"></div>
+          </div>
+          <div class="side">
+            <div class="side-block">
+              <div class="side-head" title="Permanent upgrades"><span data-ic="up"></span></div>
+              <div id="shop-upgrades-list" class="ups"></div>
+            </div>
+            <div class="side-block">
+              <div class="side-head" title="Defenses and items"><span data-ic="shield"></span></div>
+              <div id="shop-specials-list" class="specs"></div>
             </div>
           </div>
-          <div class="shop-cash-box">
-            <span class="shop-cash-label">AVAILABLE CASH</span>
-            <span id="shop-cash-val" class="shop-cash-val tabular">$4,000</span>
-          </div>
         </div>
-
-        <div id="shop-toast" class="shop-toast" hidden></div>
-
-        <div class="shop-columns">
-          <div class="shop-col">
-            <div class="shop-col-title">Weapons</div>
-            <div id="shop-weapons-list" class="shop-items-list"></div>
-          </div>
-          <div class="shop-col">
-            <div class="shop-col-title">Defenses &amp; Permanent Upgrades</div>
-            <div id="shop-specials-list" class="shop-items-list"></div>
-          </div>
-        </div>
-
-        <div class="shop-footer">
-          <div id="shop-scoreboard" class="shop-score-strip"></div>
-          <button id="btn-shop-next" class="pc-btn primary lg" type="button">Next Player →</button>
+        <div class="sh-foot">
+          <div id="shop-scoreboard" class="score-strip"></div>
+          <button id="btn-shop-next" class="btn b-pri lg" type="button" title="Next"><span data-ic="arrow"></span><span id="shop-next-cap" class="cap"></span></button>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- ==================== MODALS (UNIFIED PAPER-CUT GLASS) ==================== -->
+  <!-- ==================== MODALS ==================== -->
 
   <!-- Online / LAN Multiplayer Lobby Modal -->
-  <div id="lobby-modal" class="modal-backdrop" hidden>
+  <div id="lobby-modal" class="modal-backdrop zl" hidden>
     <div class="glass-card modal-card">
       <div class="modal-head">
-        <h2>Online / LAN Multiplayer</h2>
-        <button type="button" class="close-btn" data-close-modal>&times;</button>
+        <h2 class="disp hd-ic"><span data-ic="online"></span></h2>
+        <button type="button" class="close-btn" data-close-modal title="Close"><span data-ic="close"></span></button>
       </div>
       <div id="lobby-error" class="error-banner" hidden></div>
 
@@ -389,11 +376,11 @@
   </div>
 
   <!-- Mid-Game Save / Load Modal -->
-  <div id="saves-modal" class="modal-backdrop" hidden>
+  <div id="saves-modal" class="modal-backdrop zl" hidden>
     <div class="glass-card modal-card">
       <div class="modal-head">
-        <h2>Mid-Game Saves</h2>
-        <button type="button" class="close-btn" data-close-modal>&times;</button>
+        <h2 class="disp hd-ic"><span data-ic="save"></span></h2>
+        <button type="button" class="close-btn" data-close-modal title="Close"><span data-ic="close"></span></button>
       </div>
       <div id="saves-status" class="info-banner" hidden></div>
 
@@ -416,25 +403,26 @@
   </div>
 
   <!-- Controls Modal -->
-  <div id="controls-modal" class="modal-backdrop" hidden>
+  <div id="controls-modal" class="modal-backdrop zl" hidden>
     <div class="glass-card modal-card compact">
       <div class="modal-head">
-        <h2>Controls</h2>
-        <button type="button" class="close-btn" data-close-modal>&times;</button>
+        <h2 class="disp hd-ic"><span data-ic="keys"></span></h2>
+        <button type="button" class="close-btn" data-close-modal title="Close"><span data-ic="close"></span></button>
       </div>
-      <table class="controls-table">
-        <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Drive tank (uses fuel) · Flip Air Strike direction</td></tr>
-        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> or Drag on Tank</td><td>Adjust cannon angle (or drag Angle slider)</td></tr>
-        <tr><td><kbd>W</kbd> / <kbd>S</kbd> or <kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td>Adjust fire power (or drag Power slider)</td></tr>
-        <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>Cycle weapons (or open Weapon Drawer)</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Fire selected weapon</td></tr>
-        <tr><td><kbd>F</kbd></td><td>Toggle fullscreen mode</td></tr>
-        <tr><td>Bottom Dock</td><td>Repair (+15 HP), Parachute, Shields (1/round), Teleport</td></tr>
-      </table>
+      <div class="cg">
+        <div><div class="keys"><kbd>←</kbd><kbd>→</kbd></div><div class="eff"><span data-ic="fuel"></span><span data-ic="plane"></span></div></div>
+        <div title="↑ / ↓ or drag directly on tank"><div class="keys"><kbd>↑</kbd><kbd>↓</kbd></div><div class="eff"><span data-ic="angle"></span></div></div>
+        <div><div class="keys"><kbd>W</kbd><kbd>S</kbd><kbd>PgUp</kbd><kbd>PgDn</kbd></div><div class="eff"><span data-ic="power"></span></div></div>
+        <div><div class="keys"><kbd>Q</kbd><kbd>E</kbd></div><div class="eff"><span data-ic="missile"></span></div></div>
+        <div><div class="keys"><kbd class="wide">Space</kbd></div><div class="eff"><span data-ic="burst"></span></div></div>
+        <div><div class="keys"><kbd>F</kbd></div><div class="eff"><span data-ic="full"></span></div></div>
+        <div><div class="keys"><kbd>Esc</kbd></div><div class="eff"><span data-ic="pause"></span></div></div>
+        <div><div class="keys"><kbd class="wide">Enter</kbd></div><div class="eff"><span data-ic="arrow"></span></div></div>
+      </div>
     </div>
   </div>
 
-  <script src="js/vendor/peerjs.min.js?v=16"></script>
-  <script type="module" src="js/main.js?v=16"></script>
+  <script src="js/vendor/peerjs.min.js?v=17"></script>
+  <script type="module" src="js/main.js?v=17"></script>
 </body>
 </html>

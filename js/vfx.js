@@ -1,4 +1,4 @@
-// Clean Paper-Cut Visual Effects Engine (purely cosmetic, never touches deterministic game RNG)
+// Olive Ops Visual Effects Engine (purely cosmetic, never touches deterministic game RNG)
 // Handles: shockwave ring explosions, soft smoke trails, floating damage/bounty popups,
 // subtle screen shake, and wind-driven ambient weather (snow, drifting leaves, desert motes).
 
@@ -11,6 +11,8 @@ export class VfxManager {
     this.trails = [];     // soft wispy smoke puffs
     this.sparks = [];     // { x, y, vx, vy, r, col, life, maxLife }
     this.popups = [];     // { x, y, vy, text, color, life, maxLife, scale }
+    this.debris = [];     // { x, y, vx, vy, s, rot, vr, life, maxLife }
+    this.smoke = [];      // { x, y, vx, vy, r, life, maxLife }
     this.weather = [];    // ambient particles across viewport
     this.weatherKrajina = 0;
     this.shakeFrames = 0;
@@ -24,6 +26,8 @@ export class VfxManager {
     this.trails = [];
     this.sparks = [];
     this.popups = [];
+    this.debris = [];
+    this.smoke = [];
     this.shakeFrames = 0;
     this.shakeMag = 0;
   }
@@ -32,39 +36,46 @@ export class VfxManager {
     const maxR = Math.max(12, blastW * 0.56);
     const isHeavy = blastW >= 85;
     const isNuke = blastW >= 150;
-    const maxFrames = isNuke ? 22 : isHeavy ? 17 : 13;
+    const maxFrames = isNuke ? 24 : isHeavy ? 19 : 15;
 
-    this.explosions.push({
-      x,
-      y,
-      maxR,
-      frame: 0,
-      maxFrames,
-      coreCol: isNuke ? '#fef08a' : '#fde047',
-      midCol: isNuke ? '#fb923c' : '#f97316',
-      ringCol: isNuke ? '#f97316' : '#fb923c',
-    });
+    this.explosions.push({ x, y, maxR, frame: 0, maxFrames, rayRot: Math.random() * Math.PI });
 
-    // Subtle debris sparks radiating cleanly outward
-    const sparkCount = isNuke ? 14 : isHeavy ? 9 : 5;
-    for (let i = 0; i < sparkCount; i++) {
-      const ang = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.45;
-      const spd = (isNuke ? 3.2 : isHeavy ? 2.4 : 1.7) * (0.65 + Math.random() * 0.7);
-      this.sparks.push({
-        x,
-        y,
+    // Debris chunks: dark olive squares thrown up, falling back with gravity
+    const debrisCount = isNuke ? 18 : isHeavy ? 12 : 7;
+    for (let i = 0; i < debrisCount; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
+      const spd = (isNuke ? 3.6 : isHeavy ? 2.8 : 2.0) * (0.55 + Math.random() * 0.7);
+      this.debris.push({
+        x, y,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.8,
-        r: isNuke ? 2.4 : 1.7,
-        col: i % 2 === 0 ? '#fde047' : '#fb923c',
+        vy: Math.sin(ang) * spd,
+        s: (isNuke ? 2.4 : 1.6) * (0.6 + Math.random() * 0.7),
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.5,
+        col: i % 3 === 0 ? '#4e3f28' : '#2a3320',
         life: 0,
-        maxLife: 12 + Math.floor(Math.random() * 10),
+        maxLife: 18 + Math.floor(Math.random() * 12),
       });
     }
 
-    // Crisp micro screen shake scaled to blast size
-    const mag = isNuke ? 4.2 : isHeavy ? 2.4 : kind === 'death' ? 2.6 : 1.1;
-    const dur = isNuke ? 10 : isHeavy ? 7 : 4;
+    // Smoke puffs that take over once the fireball fades
+    const puffs = isNuke ? 7 : isHeavy ? 5 : 3;
+    for (let i = 0; i < puffs; i++) {
+      this.smoke.push({
+        x: x + (Math.random() - 0.5) * maxR * 0.8,
+        y: y - Math.random() * maxR * 0.4,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -0.25 - Math.random() * 0.25,
+        r: maxR * (0.28 + Math.random() * 0.18),
+        delay: Math.floor(maxFrames * 0.45) + i * 2,
+        life: 0,
+        maxLife: 34 + Math.floor(Math.random() * 14),
+      });
+    }
+
+    // Screen shake scaled to blast size
+    const mag = isNuke ? 4.6 : isHeavy ? 2.8 : kind === 'death' ? 2.6 : 1.4;
+    const dur = isNuke ? 12 : isHeavy ? 8 : 5;
     if (mag >= this.shakeMag || this.shakeFrames <= 0) {
       this.shakeMag = mag;
       this.shakeFrames = Math.max(this.shakeFrames, dur);
@@ -80,9 +91,9 @@ export class VfxManager {
       points: [],
       width: isNuke ? 4.2 : isHeavy ? 3.1 : 2.2,
       maxLife: isNuke ? 38 : isHeavy ? 32 : 26,
-      col: opts.col || '#ffffff',
-      edgeCol: opts.edgeCol || 'rgba(15, 23, 42, 0.14)',
-      emberCol: opts.emberCol || '#fb923c',
+      col: opts.col || '#f4f6ea',
+      edgeCol: opts.edgeCol || 'rgba(20, 26, 14, 0.14)',
+      emberCol: opts.emberCol || '#f6a37f',
       isHeavy: isHeavy || isNuke,
       finished: false,
       stepCount: 0,
@@ -110,7 +121,7 @@ export class VfxManager {
     if (emitPuff && ribbon.stepCount >= 3 && ribbon.stepCount % 3 === 0 && last) {
       const mx = (last.x + x) * 0.5;
       const my = (last.y + y) * 0.5;
-      this.spawnTrail(mx, my, ribbon.isHeavy, ribbon.col === '#ffffff' ? 'rgba(255,255,255,0.34)' : 'rgba(254,215,170,0.34)');
+      this.spawnTrail(mx, my, ribbon.isHeavy, ribbon.col === '#f4f6ea' ? 'rgba(255,255,255,0.34)' : 'rgba(254,215,170,0.34)');
     }
   }
 
@@ -142,7 +153,7 @@ export class VfxManager {
     }
   }
 
-  spawnPopup(x, y, text, color = '#ef4444', large = false) {
+  spawnPopup(x, y, text, color = '#f0675a', large = false) {
     // Stagger overlapping popups vertically so simultaneous hits remain readable
     let yOff = 0;
     for (const p of this.popups) {
@@ -237,6 +248,28 @@ export class VfxManager {
       sp.vy += 0.14;
       sp.life++;
       if (sp.life >= sp.maxLife) this.sparks.splice(i, 1);
+    }
+
+    // Debris with gravity and spin
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      d.x += d.vx;
+      d.y += d.vy;
+      d.vy += 0.16;
+      d.rot += d.vr;
+      d.life++;
+      if (d.life >= d.maxLife) this.debris.splice(i, 1);
+    }
+
+    // Rising smoke puffs (start after a short delay)
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const p = this.smoke[i];
+      if (p.delay > 0) { p.delay--; continue; }
+      p.x += p.vx + vitr * 0.004;
+      p.y += p.vy;
+      p.r += 0.12;
+      p.life++;
+      if (p.life >= p.maxLife) this.smoke.splice(i, 1);
     }
 
     // Floating damage/bounty popups
@@ -411,7 +444,7 @@ export class VfxManager {
         const coreStart = Math.max(0, n - 3);
         if (this._traceTaperedRibbon(ctx, pts, halfW * 0.38, coreStart)) {
           ctx.globalAlpha = headLife * 0.92;
-          ctx.fillStyle = '#fde047';
+          ctx.fillStyle = '#e6c869';
           ctx.fill();
         }
       }
@@ -421,37 +454,84 @@ export class VfxManager {
 
   // Rendered ABOVE projectiles (shockwaves, sparks, floating popups)
   renderBattleFx(ctx) {
-    // 1. Clean Paper-Cut shockwave ring explosions
+    // 0. Smoke behind the fireballs
+    if (this.smoke.length) {
+      ctx.save();
+      for (const p of this.smoke) {
+        if (p.delay > 0) continue;
+        const t = p.life / p.maxLife;
+        ctx.globalAlpha = Math.max(0, (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * 0.7);
+        ctx.fillStyle = t < 0.4 ? '#7f8a68' : '#a3ab8c';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 1. Flat layered explosions: flash + rays, fireball rings, shockwave
     if (this.explosions.length) {
       ctx.save();
       for (const e of this.explosions) {
         const t = e.frame / e.maxFrames;
-        const easeOut = 1 - Math.pow(1 - t, 3);
-        const ringR = e.maxR * (0.25 + easeOut * 1.05);
-        const coreR = e.maxR * (t < 0.35 ? (0.3 + (t / 0.35) * 0.6) : Math.max(0, 0.9 * (1 - (t - 0.35) / 0.65)));
-
-        // Outer crisp shockwave ring
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.85);
-        ctx.strokeStyle = e.ringCol;
-        ctx.lineWidth = Math.max(0.9, 2.4 * (1 - t));
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Warm middle blast disc
-        if (coreR > 1) {
-          ctx.globalAlpha = Math.max(0, (1 - t) * 0.88);
-          ctx.fillStyle = e.midCol;
+        const R = e.maxR;
+        // Flash with gold rays (first ~20%)
+        if (t < 0.22) {
+          const k = t / 0.22;
+          ctx.globalAlpha = 1 - k * 0.6;
+          ctx.fillStyle = '#fff6d8';
           ctx.beginPath();
-          ctx.arc(e.x, e.y, coreR, 0, Math.PI * 2);
+          ctx.arc(e.x, e.y, R * (0.35 + k * 0.25), 0, Math.PI * 2);
           ctx.fill();
-
-          // Bright inner Paper-Cut core
-          ctx.fillStyle = e.coreCol;
-          ctx.beginPath();
-          ctx.arc(e.x, e.y, coreR * 0.56, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.strokeStyle = '#e6c869';
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(1, R * 0.08);
+          for (let i = 0; i < 8; i++) {
+            const a = e.rayRot + (i * Math.PI) / 4;
+            const r0 = R * (0.5 + k * 0.3);
+            const r1 = R * (0.8 + k * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0);
+            ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1);
+            ctx.stroke();
+          }
         }
+        // Shockwave ring
+        const ease = 1 - Math.pow(1 - t, 3);
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+        ctx.strokeStyle = '#f4f6ea';
+        ctx.lineWidth = Math.max(0.8, R * 0.09 * (1 - t));
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, R * (0.4 + ease * 1.15), 0, Math.PI * 2);
+        ctx.stroke();
+        // Fireball: four flat layers, grow fast then shrink
+        const grow = t < 0.3 ? 0.45 + (t / 0.3) * 0.55 : Math.max(0, 1 - (t - 0.3) / 0.7);
+        if (grow > 0.02) {
+          const lift = t > 0.3 ? (t - 0.3) * R * 0.35 : 0;
+          const layers = [['#c9522a', 1], ['#ef6a3a', 0.8], ['#e6c869', 0.5], ['#fff6d8', 0.24]];
+          ctx.globalAlpha = t > 0.75 ? Math.max(0, 1 - (t - 0.75) / 0.25) : 1;
+          for (const [col, k] of layers) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y - lift * k, R * grow * k, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // 2. Debris chunks
+    if (this.debris.length) {
+      ctx.save();
+      for (const d of this.debris) {
+        ctx.globalAlpha = Math.max(0, 1 - Math.max(0, d.life / d.maxLife - 0.7) / 0.3);
+        ctx.fillStyle = d.col;
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.rot);
+        ctx.fillRect(-d.s / 2, -d.s / 2, d.s, d.s);
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -470,7 +550,7 @@ export class VfxManager {
       ctx.restore();
     }
 
-    // 4. Floating combat damage / bounty popups
+    // 4. Floating combat damage / bounty popups (Impact numbers)
     if (this.popups.length) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -479,12 +559,13 @@ export class VfxManager {
         const t = p.life / p.maxLife;
         const a = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
         ctx.globalAlpha = a;
-        ctx.font = p.large
-          ? '800 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-          : '800 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        ctx.lineWidth = 2.6;
+        // Pop-in: overshoot to 1.35x then settle
+        const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.75 : t < 0.24 ? 1.35 - ((t - 0.12) / 0.12) * 0.35 : 1;
+        const size = (p.large ? 13 : 11.5) * pop;
+        ctx.font = `${size.toFixed(2)}px Impact, Haettenschweiler, "Arial Narrow", sans-serif`;
+        ctx.lineWidth = 2.4;
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = 'rgba(20, 26, 14, 0.85)';
         ctx.strokeText(p.text, p.x, p.y);
         ctx.fillStyle = p.color;
         ctx.fillText(p.text, p.x, p.y);
