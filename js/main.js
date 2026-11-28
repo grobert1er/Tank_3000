@@ -1,11 +1,14 @@
-// Entry point: Full-viewport HiDPI Paper-Cut canvas, Fullscreen mode, 25Hz simulation loop,
+// Entry point: Full-viewport HiDPI Olive Ops canvas, Fullscreen mode, 25Hz simulation loop,
 // unified HTML/CSS HUD & Armory Shop, Local Setup, Mid-Game Saves, and Online/LAN Lobby
 
 import {
   STAGE_W, STAGE_H, FPS, FRAME_MS,
   PLAYER_COLORS, AI_DIFFICULTIES, AI_DIFFICULTY_LABELS,
   WEAPONS, SPECIALS, SHIELD_TIERS, getMaxPower,
+  MAX_UPGRADE_LEVEL, REPAIR_HEAL_AMOUNT, TANK_HALF_H,
+  ROUND_BASE_STIPEND, ROUND_WIN_BONUS,
 } from './constants.js';
+import { IC, weaponIcon, specialIcon, bar, pips, fmt } from './ui/icons.js';
 import { VectorRenderer } from './renderer.js';
 import { SoundManager } from './audio.js';
 import { TankGame } from './game.js';
@@ -17,48 +20,98 @@ function hexIntToCss(col) {
   return '#' + ((col ?? 0x333333) >>> 0).toString(16).padStart(6, '0');
 }
 
-// Clean geometric inline SVG icons for Weapon Pill, Weapon Drawer, and Armory Shop
+// Olive Ops icons for the weapon selector, weapon drawer and shop
 function getWeaponSvg(w) {
-  const kind = w?.kind || 'missile';
-  if (kind === 'roller') {
-    const col = w.uphill ? '#0284c7' : '#475569';
-    return `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="6.5" fill="${col}"/><circle cx="8" cy="8" r="2" fill="rgba(255,255,255,0.45)"/>${w.uphill ? '<path d="M10 5 L13 9 L7 9 Z" fill="#fff"/>' : ''}</svg>`;
-  }
-  if (kind === 'astrike') {
-    return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M18 10 L5 5 L8 10 L5 15 Z" fill="#0f172a"/><circle cx="10" cy="10" r="2" fill="#ef4444"/></svg>`;
-  }
-  if (kind === 'funky' || kind === 'mirv' || kind === 'death') {
-    const col = kind === 'death' ? '#dc2626' : kind === 'mirv' ? '#0284c7' : '#ea580c';
-    return `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="6" r="2.7" fill="${col}"/><circle cx="6" cy="13" r="2.7" fill="${col}"/><circle cx="14" cy="13" r="2.7" fill="${col}"/></svg>`;
-  }
-  if (w.id === 3 || w.id === 2) {
-    const col = w.id === 3 ? '#dc2626' : '#ea580c';
-    return `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="6.8" fill="${col}"/><circle cx="10" cy="10" r="3" fill="#fef08a"/></svg>`;
-  }
-  return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M16 4 L12 13 L9 11 L7 8 Z" fill="#1e293b"/><path d="M16 4 L12.8 7.2 L12.8 4 Z" fill="#f97316"/><circle cx="6" cy="14" r="2.2" fill="#fb923c"/></svg>`;
+  return weaponIcon(w);
 }
 
 function getSpecialSvg(id) {
-  switch (id) {
-    case 0: // Parachutes
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M3 10 A7 7 0 0 1 17 10 Z" fill="#f97316"/><path d="M5 10 L10 16 L15 10" fill="none" stroke="#475569" stroke-width="1.4"/></svg>`;
-    case 1: // Repair
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><rect x="8" y="3" width="4" height="14" rx="1.5" fill="#16a34a"/><rect x="3" y="8" width="14" height="4" rx="1.5" fill="#16a34a"/></svg>`;
-    case 2: // Fuel
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><rect x="4" y="5" width="10" height="12" rx="2" fill="#d97706"/><path d="M6 5 L6 3 L12 3 L12 5" fill="none" stroke="#92400e" stroke-width="1.5"/><path d="M14 8 L16.5 10 L16.5 14.5" fill="none" stroke="#92400e" stroke-width="1.5"/></svg>`;
-    case 3:
-    case 4:
-    case 5:
-    case 6: { // Shields
-      const cols = ['#38bdf8', '#0284c7', '#6366f1', '#9333ea'];
-      const c = cols[id - 3] || '#0284c7';
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M10 2.5 L16.5 5.2 L16.5 10.5 C16.5 14.3 13.6 16.8 10 18 C6.4 16.8 3.5 14.3 3.5 10.5 L3.5 5.2 Z" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="1.8"/></svg>`;
-    }
-    case 7: // Teleport
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="6" fill="none" stroke="#0284c7" stroke-width="1.7"/><circle cx="10" cy="10" r="2.2" fill="#38bdf8"/><path d="M10 1.5 V4.5 M10 15.5 V18.5 M1.5 10 H4.5 M15.5 10 H18.5" stroke="#0284c7" stroke-width="1.5"/></svg>`;
-    default: // Permanent upgrades 8..11
-      return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M10 3 L16 10 H12.5 V17 H7.5 V10 H4 Z" fill="#0284c7"/></svg>`;
+  return specialIcon(id);
+}
+
+// UI zoom: the HUD is laid out on a 1280x800 logical canvas; short phone screens (landscape) scale on height.
+function uiZoomFor(w, h) {
+  if (h < 500) return h / 600;
+  return Math.min(1.25, Math.max(0.6, Math.min(w / 1280, h / 800)));
+}
+
+// Weapon stats shown as gauges, all derived from the real WEAPONS data and the damage formula of
+// weapons.js (_bum): damage = f6w / ((distance + 1) / par4). "Direct hit" uses distance = TANK_HALF_H.
+function weaponStats(w) {
+  return {
+    dmg: Math.round(w.f6w / ((TANK_HALF_H + 1) / w.par4)),
+    blast: Math.round(w.f6w),
+    crater: Math.round(w.par1),
+  };
+}
+const WEAPON_STAT_MAX = WEAPONS.reduce((m, w) => {
+  const st = weaponStats(w);
+  return { dmg: Math.max(m.dmg, st.dmg), blast: Math.max(m.blast, st.blast), crater: Math.max(m.crater, st.crater) };
+}, { dmg: 1, blast: 1, crater: 1 });
+
+// Gauge rows (icon, 0..1 fill, colour, value). Damage spans 23..992, so its bar uses a square-root scale.
+function weaponStatRows(w) {
+  const st = weaponStats(w);
+  return [
+    [IC.burst, Math.sqrt(st.dmg / WEAPON_STAT_MAX.dmg), 'var(--fire-500)', st.dmg, 'Direct-hit damage'],
+    [IC.target, st.blast / WEAPON_STAT_MAX.blast, 'var(--gold-500)', st.blast, 'Blast width'],
+    [IC.dig, st.crater / WEAPON_STAT_MAX.crater, 'var(--olive-200)', st.crater, 'Crater depth'],
+  ];
+}
+
+// Weapon behaviour badges (only behaviours that exist in the code)
+function weaponTraits(w) {
+  const t = [];
+  if (w.kind === 'roller') t.push([w.uphill ? IC.climb : IC.roll, w.uphill ? 'Rolls uphill' : 'Rolls downhill']);
+  if (w.kind === 'funky' || w.kind === 'mirv' || w.kind === 'death') t.push([IC.split, 'Splits into sub-munitions']);
+  if (w.kind === 'astrike') t.push([IC.plane, 'Air strike']);
+  return t;
+}
+
+// Permanent upgrades: value at a given level, from the real formulas
+// energy (game.js _prepareRoundData): max HP = 100 + 10 * level
+// armor (tank.js damage): damage taken x 100 / (100 + 20 * level) -> shown as % blocked
+// engine (tank.js move): fuel per step = 1 / (level + 1) -> shown as range multiplier x(level + 1)
+// hill move (tank.js move): climb = 0.5 + level -> shown as climb height
+const UPGRADE_VALUE = {
+  8: (lv) => ({ icon: IC.heart, text: String(100 + lv * 10) }),
+  9: (lv) => ({ icon: IC.shield, text: `-${Math.round(100 - 10000 / (100 + 20 * lv))}%` }),
+  10: (lv) => ({ icon: IC.fuel, text: `×${lv + 1}` }),
+  11: (lv) => ({ icon: IC.climb, text: String(0.5 + lv) }),
+};
+
+// Effect chip of a consumable special (real values only)
+function specialEffect(i) {
+  const s = SPECIALS[i];
+  if (s.shieldMax) return { icon: IC.shield, text: String(s.shieldMax), frac: s.shieldMax / 250 };
+  if (i === 1) return { icon: IC.heart, text: `+${REPAIR_HEAL_AMOUNT}` };
+  return null;
+}
+
+// Angle dial ticks (every 30 degrees) drawn once
+function buildDialTicks() {
+  const g = document.getElementById('dial-ticks');
+  if (!g) return;
+  let h = '';
+  for (let i = 0; i <= 6; i++) {
+    const a = (Math.PI * i) / 6;
+    const x1 = 84 + 72 * Math.cos(a), y1 = 96 - 72 * Math.sin(a);
+    const x2 = 84 + 78 * Math.cos(a), y2 = 96 - 78 * Math.sin(a);
+    h += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}"/>`;
   }
+  g.innerHTML = h;
+}
+
+// Count a number up/down in an element over ~450 ms
+function tweenNumber(el, from, to, ms = 450, format = fmt) {
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = format(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 async function boot() {
@@ -113,7 +166,6 @@ async function boot() {
   const btnAwayBot = document.getElementById('btn-away-bot');
   const hudRound = document.getElementById('hud-round');
   const hudWindArrow = document.getElementById('hud-wind-arrow');
-  const hudWindBar = document.getElementById('hud-wind-bar');
   const hudWindVal = document.getElementById('hud-wind-val');
   const hudTimerBadge = document.getElementById('hud-timer-badge');
   const hudSdBadge = document.getElementById('hud-sd-badge');
@@ -153,6 +205,33 @@ async function boot() {
   const btnSpTele = document.getElementById('btn-sp-tele');
   const spTeleCnt = document.getElementById('sp-tele-cnt');
   const btnFire = document.getElementById('btn-fire');
+  const hudHpGhost = document.getElementById('hud-hp-ghost');
+  const hudFuelFill = document.getElementById('hud-fuel-fill');
+  const hudShieldFill = document.getElementById('hud-shield-fill');
+  const hudTimerVal = document.getElementById('hud-timer-val');
+  const hudTimerArc = document.getElementById('hud-timer-arc');
+  const hudSdVal = document.getElementById('hud-sd-val');
+  const hudWstats = document.getElementById('hud-wstats');
+  const statsPanel = document.querySelector('.stats-panel');
+  const btnHudPause = document.getElementById('btn-hud-pause');
+  const screenPause = document.getElementById('screen-pause');
+  const btnPauseResume = document.getElementById('btn-pause-resume');
+  const btnPauseFull = document.getElementById('btn-pause-full');
+  const pauseNote = document.getElementById('pause-note');
+  const roundEndEl = document.getElementById('round-end');
+  const reHead = document.getElementById('re-head');
+  const reRows = document.getElementById('re-rows');
+  const angleDial = document.getElementById('angle-dial');
+  const dialArc = document.getElementById('dial-arc');
+  const dialNeedle = document.getElementById('dial-needle');
+  const powerRing = document.getElementById('power-ring');
+  const powArc = document.getElementById('pow-arc');
+  const powLock = document.getElementById('pow-lock');
+  const shopRoundNum = document.getElementById('shop-round-num');
+  const shopNextCap = document.getElementById('shop-next-cap');
+  const shopUpgradesList = document.getElementById('shop-upgrades-list');
+  const shopWeaponsCount = document.getElementById('shop-weapons-count');
+  const shopCashBox = document.getElementById('shop-cash');
 
   // Armory Shop elements
   const screenShop = document.getElementById('screen-shop');
@@ -201,6 +280,11 @@ async function boot() {
   const btnStartOnline = document.getElementById('btn-start-online');
   const btnCopyInvite = document.getElementById('btn-copy-invite');
 
+  document.querySelectorAll('[data-ic]').forEach((el) => {
+    el.outerHTML = IC[el.dataset.ic] || '';
+  });
+  buildDialTicks();
+
   // ==================== FULL-VIEWPORT HiDPI CANVAS MAPPING ====================
 
   let vp = {
@@ -218,9 +302,20 @@ async function boot() {
     const cssH = Math.max(240, viewportRoot.clientHeight || window.innerHeight);
     const dpr = window.devicePixelRatio || 1;
 
-    // Reserve clean visual headroom for top pills and bottom floating Command Dock
-    const topSafe = Math.round(Math.min(54, cssH * 0.075));
-    const botSafe = Math.round(Math.min(82, cssH * 0.114));
+    // UI zoom (logical 1280x800 design, phones in landscape scale on height) and HUD safe areas
+    const uiZoom = uiZoomFor(cssW, cssH);
+    document.documentElement.style.setProperty('--z', String(uiZoom));
+    viewportRoot.classList.toggle('compact', cssH / uiZoom < 700);
+    const narrow = cssW / uiZoom < 1200;
+    viewportRoot.classList.toggle('narrow', narrow);
+    document.documentElement.style.setProperty('--lw', `${cssW / uiZoom}px`);
+    document.documentElement.style.setProperty('--lh', `${cssH / uiZoom}px`);
+    // Narrow screens: the item keys leave the bottom-left cluster and sit under the stats panel
+    const itemKeys = document.querySelector('.itm');
+    const itemsHome = narrow ? document.querySelector('.hud-tl') : document.querySelector('.hud-bl');
+    if (itemKeys && itemsHome && itemKeys.parentElement !== itemsHome) itemsHome.appendChild(itemKeys);
+    const topSafe = Math.round(Math.min(60, cssH * 0.07));
+    const botSafe = Math.round(Math.min(cssH * 0.2, 124 * uiZoom));
     const availW = Math.max(280, cssW - 16);
     const availH = Math.max(200, cssH - topSafe - botSafe);
 
@@ -255,12 +350,11 @@ async function boot() {
 
   function syncFullscreenButtons() {
     const isFs = Boolean(document.fullscreenElement);
-    const glyph = isFs ? '⤢' : '⛶';
     const title = isFs ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)';
-    btnMenuFullscreen.textContent = glyph;
-    btnMenuFullscreen.title = title;
-    btnFullscreen.textContent = glyph;
-    btnFullscreen.title = title;
+    for (const b of [btnMenuFullscreen, btnFullscreen, btnPauseFull]) {
+      b.title = title;
+      b.classList.toggle('is-on', isFs);
+    }
   }
 
   function toggleFullscreen() {
@@ -273,6 +367,7 @@ async function boot() {
 
   btnMenuFullscreen.addEventListener('click', toggleFullscreen);
   btnFullscreen.addEventListener('click', toggleFullscreen);
+  btnPauseFull.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', () => {
     syncFullscreenButtons();
     computeViewport();
@@ -651,7 +746,8 @@ async function boot() {
   function refreshAwayButton() {
     if (game && game.mode === 'online' && game.isHost && currentAwaySlots.length > 0) {
       const target = currentAwaySlots[0];
-      btnAwayBot.textContent = `${target.name} away → Bot`;
+      btnAwayBot.innerHTML = `${IC.human}${IC.arrow}${IC.bot}`;
+      btnAwayBot.title = `${target.name} away → Bot`;
       btnAwayBot.dataset.slot = String(target.slot);
       btnAwayBot.hidden = false;
     } else {
@@ -661,17 +757,14 @@ async function boot() {
 
   function refreshResyncButtons() {
     const show = Boolean(game && game.mode === 'online' && (game.scene === 'battle' || game.scene === 'shop'));
-    const label = game?.isHost ? '🔄 Sync All' : '🔄 Resync';
     const title = game?.isHost
       ? 'Broadcast authoritative state snapshot to all connected players'
       : 'Re-pull full match state from the host (or reconnect if disconnected)';
 
     btnResync.hidden = !(show && game.scene === 'battle');
-    btnResync.textContent = label;
     btnResync.title = title;
 
     btnMenuResync.hidden = !(show && game.scene === 'shop');
-    btnMenuResync.textContent = label;
     btnMenuResync.title = title;
   }
 
@@ -1041,11 +1134,8 @@ async function boot() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'weapon-option' + (pd.cur_gun === idx ? ' is-selected' : '');
-      btn.innerHTML = `
-        <span class="weapon-svg-slot">${getWeaponSvg(w)}</span>
-        <span class="wo-name">${w.name}</span>
-        <span class="ammo-badge tabular">${idx === 0 ? '∞' : count}</span>
-      `;
+      btn.title = w.name;
+      btn.innerHTML = `${getWeaponSvg(w)}<b class="num">${idx === 0 ? '∞' : count}</b>`;
       btn.addEventListener('click', () => {
         game.selectWeapon(idx);
         closePopovers();
@@ -1061,9 +1151,8 @@ async function boot() {
     if (sig === lastShieldSig) return;
     lastShieldSig = sig;
 
-    shieldPopoverNote.textContent = t.shieldUsedThisRound
-      ? 'Used this round'
-      : (t.shActive ? `Active (${Math.round(t.shieldEnergy)} HP)` : '1 per round');
+    shieldPopoverNote.textContent = t.shieldUsedThisRound ? '0' : (t.shActive ? String(Math.round(t.shieldEnergy)) : '1');
+    shieldPopoverNote.title = t.shieldUsedThisRound ? 'Used this round' : (t.shActive ? 'Active shield energy' : '1 per round');
 
     shieldPopoverList.innerHTML = '';
     const tierNames = ['', 'Weak', 'Standard', 'Strong', 'Super'];
@@ -1075,11 +1164,8 @@ async function boot() {
       btn.type = 'button';
       btn.className = 'shield-tier-btn';
       btn.disabled = disabled;
-      btn.innerHTML = `
-        <span class="st-name">${tierNames[tier]}</span>
-        <span class="st-hp tabular">${info.maxEnergy} HP</span>
-        <span class="st-cnt tabular">×${count}</span>
-      `;
+      btn.title = `${tierNames[tier]} shield`;
+      btn.innerHTML = `${IC.shield}${bar(info.maxEnergy / 250, 'var(--olive-200)')}<span class="num">${info.maxEnergy}</span><b class="num">${count}</b>`;
       btn.addEventListener('click', () => {
         game.activateShield(tier);
         closePopovers();
@@ -1090,8 +1176,9 @@ async function boot() {
     if (t.shActive) {
       const offBtn = document.createElement('button');
       offBtn.type = 'button';
-      offBtn.className = 'pc-btn ghost sm shield-off-btn';
-      offBtn.textContent = 'Disable Active Shield';
+      offBtn.className = 'shield-off-btn';
+      offBtn.title = 'Disable active shield';
+      offBtn.innerHTML = `${IC.shield}${IC.close}`;
       offBtn.addEventListener('click', () => {
         game.disableShield();
         closePopovers();
@@ -1100,27 +1187,121 @@ async function boot() {
     }
   }
 
+  // Live scoreboard: colour dot, HP gauge, score (names live on the tank labels)
   function renderScoreboard() {
     const activeNum = game.activeTank ? game.activeTank.tankNumber : 0;
     const ranked = [...game.playerData].sort((a, b) => b.total_score - a.total_score || a.t_num - b.t_num);
-    const sig = ranked.map((p) => `${p.t_num}:${Math.round(p.total_score)}:${p.live ? 1 : 0}:${p.t_num === activeNum ? 1 : 0}`).join('|');
+    const sig = ranked.map((p) => `${p.t_num}:${Math.round(p.total_score)}:${p.live ? 1 : 0}:${p.t_num === activeNum ? 1 : 0}:${Math.round(p.energy)}`).join('|');
     if (sig === lastScoreSig) return;
     lastScoreSig = sig;
 
     hudScoreboard.innerHTML = '';
     for (const p of ranked) {
       const row = document.createElement('div');
+      const hp = p.live ? Math.max(0, p.energy) / Math.max(1, p.max_energy) : 0;
       row.className = 'sb-row' + (p.t_num === activeNum ? ' is-active' : '') + (!p.live ? ' is-dead' : '');
-      row.innerHTML = `
-        <span class="sb-left">
-          <span class="sb-dot" style="background:${hexIntToCss(p.col)}"></span>
-          <span class="sb-name"></span>
-        </span>
-        <span class="sb-score tabular">${Math.round(p.total_score).toLocaleString()}</span>
-      `;
-      row.querySelector('.sb-name').textContent = p.name;
+      row.title = p.name;
+      row.innerHTML = `<span class="dot" style="background:${hexIntToCss(p.col)}"></span>${bar(hp, hp > 0.25 ? 'var(--lime-500)' : 'var(--red-500)')}${IC.star}<span class="num">${fmt(p.total_score)}</span>`;
       hudScoreboard.appendChild(row);
     }
+  }
+
+  // Purchase feedback: card flash, "+N" pop, coins flying to the cash box, cash counter
+  function animatePurchase(card, pack, cashFrom, cashTo) {
+    if (!card) return;
+    card.classList.remove('bought');
+    void card.offsetWidth;
+    card.classList.add('bought');
+    const plus = document.createElement('span');
+    plus.className = 'buy-pop num';
+    plus.textContent = `+${pack}`;
+    card.appendChild(plus);
+    setTimeout(() => plus.remove(), 900);
+    const from = card.getBoundingClientRect();
+    const to = shopCashBox.getBoundingClientRect();
+    for (let k = 0; k < 5; k++) {
+      const coin = document.createElement('span');
+      coin.className = 'fly-coin';
+      coin.innerHTML = IC.coin;
+      coin.style.left = `${to.left + to.width * 0.25}px`;
+      coin.style.top = `${to.top + to.height * 0.25}px`;
+      document.body.appendChild(coin);
+      const dx = from.left + from.width / 2 - to.left - to.width * 0.25;
+      const dy = from.top + from.height / 2 - to.top - to.height * 0.25;
+      coin.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(1.1)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: 0 },
+      ], { duration: 520, delay: k * 60, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'both' }).onfinish = () => coin.remove();
+    }
+    shopCashBox.classList.remove('spend');
+    void shopCashBox.offsetWidth;
+    shopCashBox.classList.add('spend');
+    tweenNumber(shopCashVal, cashFrom, cashTo, 500);
+  }
+
+  function shopCard(kind, i, pd, locked) {
+    const isW = kind === 'weapon';
+    const it = isW ? WEAPONS[i] : SPECIALS[i];
+    const owned = isW ? pd.guns[i] : (pd.specials[i] || 0);
+    const afford = !locked && pd.score >= it.price;
+    const card = document.createElement('div');
+    card.className = 'it' + (afford ? '' : ' poor') + (owned > 0 ? ' has' : '');
+    card.dataset.key = `${kind}:${i}`;
+    card.title = it.name;
+    let body = '';
+    if (isW) {
+      body = `<div class="st">${weaponStatRows(it).map(([ic, v, col, val, tip]) => `<span title="${tip}">${ic}</span>${bar(v, col)}<span class="num">${val}</span>`).join('')}</div>`;
+    } else {
+      const eff = specialEffect(i);
+      if (eff) body = `<div class="st one"><span>${eff.icon}</span>${eff.frac ? bar(eff.frac, 'var(--olive-200)') : '<span></span>'}<span class="num">${eff.text}</span></div>`;
+    }
+    const traits = isW ? weaponTraits(it).map(([ic, tip]) => `<span title="${tip}">${ic}</span>`).join('') : '';
+    card.innerHTML = `
+      <div class="hd"><span class="pic">${isW ? getWeaponSvg(it) : getSpecialSvg(i)}${owned > 0 ? `<b class="own num">${owned}</b>` : ''}</span>
+        <span class="nm"></span><span class="pk num" title="Pack size">${IC.pack}${it.pack}</span></div>
+      ${body}
+      <div class="ft"><span class="tr">${traits}</span>
+        <button type="button" class="pbtn num"${afford ? '' : ' disabled'}>${IC.coin}${fmt(it.price)}</button></div>`;
+    card.querySelector('.nm').textContent = it.name;
+    card.querySelector('.pbtn').addEventListener('click', () => {
+      const before = pd.score;
+      if (game.applyShopPurchase(game.shopCur, kind, i)) {
+        lastShopSig = '';
+        renderShop();
+        const fresh = screenShop.querySelector(`[data-key="${kind}:${i}"]`);
+        animatePurchase(fresh, it.pack, before, pd.score);
+      }
+    });
+    return card;
+  }
+
+  function upgradeRow(i, pd, locked) {
+    const s = SPECIALS[i];
+    const lv = pd.specials[i] || 0;
+    const maxed = lv >= (s.maxLevel || MAX_UPGRADE_LEVEL);
+    const afford = !locked && !maxed && pd.score >= s.price;
+    const cur = UPGRADE_VALUE[i](lv);
+    const next = maxed ? null : UPGRADE_VALUE[i](lv + 1);
+    const row = document.createElement('div');
+    row.className = 'r' + (maxed ? ' max' : '');
+    row.dataset.key = `special:${i}`;
+    row.title = s.name;
+    row.innerHTML = `<span class="ic2">${getSpecialSvg(i)}</span>
+      <div class="lv">${pips(lv, s.maxLevel || MAX_UPGRADE_LEVEL)}<span class="num">${lv}/${s.maxLevel || MAX_UPGRADE_LEVEL}<span class="gain">${cur.icon}${cur.text}${next ? `${IC.right}<b>${next.text}</b>` : ''}</span></span></div>
+      ${maxed ? `<span class="maxb">${IC.check}</span>` : `<button type="button" class="pbtn num"${afford ? '' : ' disabled'}>${IC.coin}${fmt(s.price)}</button>`}`;
+    const btn = row.querySelector('.pbtn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const before = pd.score;
+        if (game.applyShopPurchase(game.shopCur, 'special', i)) {
+          lastShopSig = '';
+          renderShop();
+          animatePurchase(screenShop.querySelector(`[data-key="special:${i}"]`), 1, before, pd.score);
+        }
+      });
+    }
+    return row;
   }
 
   function renderShop() {
@@ -1131,24 +1312,14 @@ async function boot() {
     const caption = game.getShopButtonCaption();
     const locked = game.mode === 'online' && game.onlineReadySent;
     const toastTxt = game.bannerToast ? game.bannerToast.text : '';
-    const sig = [
-      game.gameRound,
-      game.shopCur,
-      Math.round(pd.score),
-      pd.guns.join(','),
-      pd.specials.join(','),
-      caption,
-      locked ? 1 : 0,
-      toastTxt,
-    ].join('|');
-
+    const sig = [game.gameRound, game.shopCur, Math.round(pd.score), pd.guns.join(','), pd.specials.join(','), caption, locked ? 1 : 0, toastTxt].join('|');
     if (sig === lastShopSig) return;
     lastShopSig = sig;
 
     shopPlayerDot.style.background = hexIntToCss(pd.col);
-    shopPlayerName.textContent = `${pd.name}'s Armory`;
-    shopRoundBadge.textContent = `Round ${game.gameRound} Complete`;
-    shopCashVal.textContent = `$${Math.round(pd.score).toLocaleString()}`;
+    shopPlayerName.textContent = pd.name;
+    shopRoundNum.textContent = String(game.gameRound);
+    shopCashVal.textContent = fmt(pd.score);
 
     if (toastTxt) {
       shopToast.hidden = false;
@@ -1157,83 +1328,68 @@ async function boot() {
       shopToast.hidden = true;
     }
 
-    // Weapons column (buyable weapons 1..13)
     shopWeaponsList.innerHTML = '';
-    for (let i = 1; i < WEAPONS.length; i++) {
-      const w = WEAPONS[i];
-      const afford = !locked && pd.score >= w.price;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'shop-row';
-      btn.disabled = !afford;
-      btn.innerHTML = `
-        <span class="weapon-svg-slot">${getWeaponSvg(w)}</span>
-        <span class="shop-row-name">${w.name}</span>
-        <span class="shop-pack tabular">+${w.pack}</span>
-        <span class="shop-owned tabular">×${pd.guns[i]}</span>
-        <span class="shop-price tabular ${afford ? '' : 'cant-afford'}">$${w.price.toLocaleString()}</span>
-      `;
-      btn.addEventListener('click', () => {
-        if (game.applyShopPurchase(game.shopCur, 'weapon', i)) {
-          lastShopSig = '';
-          renderShop();
-        }
-      });
-      shopWeaponsList.appendChild(btn);
-    }
+    for (let i = 1; i < WEAPONS.length; i++) shopWeaponsList.appendChild(shopCard('weapon', i, pd, locked));
+    shopWeaponsCount.textContent = String(WEAPONS.length - 1);
 
-    // Defenses & Upgrades column (all 12 specials)
+    shopUpgradesList.innerHTML = '';
     shopSpecialsList.innerHTML = '';
     for (let i = 0; i < SPECIALS.length; i++) {
-      const s = SPECIALS[i];
-      const owned = pd.specials[i] || 0;
-      const maxed = Boolean(s.maxLevel && owned >= s.maxLevel);
-      const afford = !locked && !maxed && pd.score >= s.price;
-
-      let ownedHtml;
-      if (s.maxLevel) {
-        let pips = '';
-        for (let lv = 1; lv <= s.maxLevel; lv++) {
-          pips += `<span class="upgrade-pip${lv <= owned ? ' filled' : ''}"></span>`;
-        }
-        ownedHtml = `<span class="upgrade-pips" title="Level ${owned}/${s.maxLevel}">${pips}</span>`;
-      } else {
-        ownedHtml = `<span class="shop-owned tabular">×${owned}</span>`;
-      }
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'shop-row';
-      btn.disabled = !afford;
-      btn.innerHTML = `
-        <span class="weapon-svg-slot">${getSpecialSvg(i)}</span>
-        <span class="shop-row-name">${s.name}</span>
-        <span class="shop-pack tabular">+${s.pack}</span>
-        ${ownedHtml}
-        <span class="shop-price tabular ${maxed ? 'is-max' : (afford ? '' : 'cant-afford')}">${maxed ? 'MAX' : '$' + s.price.toLocaleString()}</span>
-      `;
-      btn.addEventListener('click', () => {
-        if (game.applyShopPurchase(game.shopCur, 'special', i)) {
-          lastShopSig = '';
-          renderShop();
-        }
-      });
-      shopSpecialsList.appendChild(btn);
+      if (SPECIALS[i].maxLevel) shopUpgradesList.appendChild(upgradeRow(i, pd, locked));
+      else shopSpecialsList.appendChild(shopCard('special', i, pd, locked));
     }
 
-    // Compact Scoreboard strip
     const ranked = [...game.playerData].sort((a, b) => b.total_score - a.total_score || a.t_num - b.t_num);
     shopScoreboard.innerHTML = '';
     for (const p of ranked) {
       const chip = document.createElement('span');
-      chip.className = 'score-chip' + (p.t_num === pd.t_num ? ' is-current' : '');
-      chip.innerHTML = `<span class="sb-dot" style="background:${hexIntToCss(p.col)}"></span><span class="sc-name"></span><strong class="tabular">${Math.round(p.total_score).toLocaleString()}</strong>`;
-      chip.querySelector('.sc-name').textContent = p.name;
+      chip.className = 'sc' + (p.t_num === pd.t_num ? ' is-current' : '');
+      chip.title = p.name;
+      chip.innerHTML = `<span class="dot" style="background:${hexIntToCss(p.col)}"></span>${IC.star}<span class="num">${fmt(p.total_score)}</span>`;
       shopScoreboard.appendChild(chip);
     }
 
-    btnShopNext.textContent = caption;
+    shopNextCap.textContent = caption.replace(/[→›]/g, '').trim();
+    btnShopNext.title = caption;
     btnShopNext.disabled = locked;
+  }
+
+  // Round end overlay: winner (crown) or draw, payouts, ranking with score and cash
+  let lastRoundEndSig = '';
+  function syncRoundEnd() {
+    const show = Boolean(game.roundEndPending || (game.roundTransitioning && game.aliveCount < 2));
+    roundEndEl.hidden = !show;
+    if (!show) {
+      lastRoundEndSig = '';
+      return;
+    }
+    const survivor = game.tanks.find((tk) => tk.data.live && tk.data.energy > 0) || null;
+    const ranked = [...game.playerData].sort((a, b) => b.total_score - a.total_score || a.t_num - b.t_num);
+    const sig = `${survivor ? survivor.tankNumber : 0}|${ranked.map((p) => `${p.t_num}:${Math.round(p.total_score)}:${Math.round(p.score)}`).join(',')}`;
+    if (sig === lastRoundEndSig) return;
+    lastRoundEndSig = sig;
+    if (survivor) {
+      reHead.innerHTML = `<span class="crown">${IC.crown}</span><span class="dot xl" style="background:${hexIntToCss(survivor.data.col)}"></span><span class="disp re-name"></span><span class="re-gain num">${IC.coin}+${fmt(ROUND_WIN_BONUS)}</span>`;
+      reHead.querySelector('.re-name').textContent = survivor.data.name;
+    } else {
+      reHead.innerHTML = `<span class="crown draw">${IC.flag}</span><span class="disp re-name">=</span>`;
+    }
+    reRows.innerHTML = '';
+    ranked.forEach((p, idx) => {
+      const row = document.createElement('div');
+      const isWin = survivor && survivor.data === p;
+      row.className = 'rr' + (isWin ? ' top' : '') + (!p.live ? ' dead' : '');
+      row.style.animationDelay = `${120 + idx * 90}ms`;
+      row.innerHTML = `<span class="rk disp">${idx + 1}</span><span class="dot" style="background:${hexIntToCss(p.col)}"></span><span class="n"></span>
+        <span class="c">${p.live ? IC.heart : IC.skull}</span><span class="c num">${IC.star}${fmt(p.total_score)}</span><span class="c num gold">${IC.coin}${fmt(p.score)}</span>`;
+      row.querySelector('.n').textContent = p.name;
+      reRows.appendChild(row);
+    });
+    const stip = document.createElement('div');
+    stip.className = 're-foot num';
+    stip.innerHTML = `${IC.coin}+${fmt(ROUND_BASE_STIPEND)}${IC.human}`;
+    stip.title = 'Round stipend for every player';
+    reRows.appendChild(stip);
   }
 
   // ==================== REACTIVE FRAME UI SYNC ====================
@@ -1254,6 +1410,8 @@ async function boot() {
       screenShop.hidden = sc !== 'shop';
       menuUtilBar.hidden = sc === 'battle';
       btnMenuHome.hidden = !(sc === 'shop');
+      viewportRoot.dataset.scene = sc;
+      if (sc !== 'battle') setPaused(false);
       btnMenuSaves.hidden = !(sc === 'shop');
       refreshResyncButtons();
     }
@@ -1265,46 +1423,68 @@ async function boot() {
 
     if (sc !== 'battle') return;
 
+    syncRoundEnd();
+
     const t = game.activeTank || game.nextTank || game.tanks[0];
     if (!t) return;
     const pd = t.data;
     const localCtrl = game.canLocalControl();
     const maxPow = getMaxPower(pd.energy);
 
-    // Top-Left Active Player Pill
+    // Top-left stats panel: name, cash, HP / fuel / shield gauges with values
     hudPlayerDot.style.background = hexIntToCss(pd.col);
-    hudPlayerName.textContent = pd.name;
+    if (hudPlayerName.textContent !== pd.name) hudPlayerName.textContent = pd.name;
     const hpPct = Math.max(0, Math.min(100, (pd.energy / Math.max(1, pd.max_energy)) * 100));
     hudHpFill.style.width = `${hpPct}%`;
-    hudHpFill.style.background = hpPct > 55 ? '#16a34a' : hpPct > 28 ? '#d97706' : '#dc2626';
-    hudHpText.textContent = `${Math.round(pd.energy)}`;
+    hudHpFill.style.background = hpPct > 25 ? 'var(--lime-500)' : 'var(--red-500)';
+    const hpNow = Math.round(pd.energy);
+    if (hudLast.tank === t.tankNumber && hpNow < hudLast.hp) {
+      // Hit: the ghost bar keeps the old width then drains, the panel shakes, the value flashes red
+      hudHpGhost.style.transition = 'none';
+      hudHpGhost.style.width = `${Math.min(100, (hudLast.hp / Math.max(1, pd.max_energy)) * 100)}%`;
+      void hudHpGhost.offsetWidth;
+      hudHpGhost.style.transition = '';
+      hudHpGhost.style.width = `${hpPct}%`;
+      statsPanel.classList.remove('hit');
+      void statsPanel.offsetWidth;
+      statsPanel.classList.add('hit');
+    } else if (hudLast.tank !== t.tankNumber) {
+      hudHpGhost.style.transition = 'none';
+      hudHpGhost.style.width = `${hpPct}%`;
+    }
+    hudHpText.textContent = String(hpNow);
+    hudFuelFill.style.width = `${Math.max(0, Math.min(100, (pd.fuel / Math.max(100, pd.specials[2] || 100)) * 100))}%`;
+    dockFuelVal.textContent = String(Math.round(pd.fuel));
 
     if (t.shActive && t.shieldEnergy > 0) {
       hudShieldChip.hidden = false;
       hudShieldVal.textContent = `${Math.round(t.shieldEnergy)}`;
+      hudShieldFill.style.width = `${Math.max(0, Math.min(100, (t.shieldEnergy / Math.max(1, t.shieldMax)) * 100))}%`;
     } else {
       hudShieldChip.hidden = true;
     }
-    hudCash.textContent = `$${Math.round(pd.score).toLocaleString()}`;
+    const cashNow = Math.round(pd.score);
+    if (hudLast.tank === t.tankNumber && cashNow !== hudLast.cash) {
+      tweenNumber(hudCash, hudLast.cash, cashNow, 450);
+    } else if (hudLast.tank !== t.tankNumber) {
+      hudCash.textContent = fmt(cashNow);
+    }
+    hudLast = { tank: t.tankNumber, hp: hpNow, cash: cashNow };
 
-    // Top-Center Round, Wind, Timer, Sudden Death, 4x
-    hudRound.textContent = `R${game.gameRound}`;
+    // Top-center: round, wind arrow (direction + length), timer ring, sudden death, 4x
+    hudRound.textContent = String(game.gameRound);
     const wind = Math.round(game.terrain.vitr);
     hudWindVal.textContent = String(Math.abs(wind));
-    hudWindArrow.textContent = wind > 1 ? '→' : wind < -1 ? '←' : '·';
-    const windPct = Math.min(50, (Math.abs(wind) / 100) * 50);
-    if (wind >= 0) {
-      hudWindBar.style.left = '50%';
-      hudWindBar.style.width = `${windPct}%`;
-    } else {
-      hudWindBar.style.left = `${50 - windPct}%`;
-      hudWindBar.style.width = `${windPct}%`;
-    }
+    hudWindArrow.classList.toggle('left', wind < -1);
+    hudWindArrow.classList.toggle('calm', Math.abs(wind) <= 1);
+    hudWindArrow.style.width = `${Math.round(22 + Math.min(1, Math.abs(wind) / 60) * 18)}px`;
 
     if (game.turnTimerSec > 0 && game.activeTank && game.activeTank.type === 'tank' && game.activeTank.playing) {
       const secs = Math.max(0, Math.ceil(game.turnTicksLeft / FPS));
       hudTimerBadge.hidden = false;
-      hudTimerBadge.textContent = `⏱ ${secs}s`;
+      hudTimerVal.textContent = String(secs);
+      const frac = Math.max(0, Math.min(1, game.turnTicksLeft / Math.max(1, game.turnTimerSec * FPS)));
+      hudTimerArc.style.strokeDasharray = `${(88 * frac).toFixed(1)} 88`;
       hudTimerBadge.classList.toggle('urgent', secs <= 5);
     } else {
       hudTimerBadge.hidden = true;
@@ -1313,7 +1493,7 @@ async function boot() {
     const dmgMult = game.getDamageMultiplier();
     if (dmgMult > 1) {
       hudSdBadge.hidden = false;
-      hudSdBadge.textContent = `${dmgMult.toFixed(1)}× DMG`;
+      hudSdVal.textContent = `${dmgMult.toFixed(1)}×`;
     } else {
       hudSdBadge.hidden = true;
     }
@@ -1327,83 +1507,97 @@ async function boot() {
     }
     if (ffOn !== lastFfOn) {
       lastFfOn = ffOn;
-      btnFastForward.textContent = ffOn ? '⏩ 4× Speed ON' : '⏩ Skip Bots (4×)';
+      btnFastForward.title = ffOn ? '4× speed on' : 'Skip bots (4×)';
       btnFastForward.classList.toggle('is-on', ffOn);
     }
 
-    // Event / Targeting / Waiting Banner
+    // Event / targeting / waiting banner (hidden while the round-end card is up)
     let bannerText = '';
-    let bannerColor = '#0284c7';
-    if (game.teleport && !game.teleport.picked && game.canLocalControlSpecialOverlay()) {
-      bannerText = 'TELEPORT · Click anywhere on the map to relocate';
-      bannerColor = '#0284c7';
+    let bannerColor = 'var(--olive-400)';
+    if (!roundEndEl.hidden) {
+      bannerText = '';
+    } else if (game.teleport && !game.teleport.picked && game.canLocalControlSpecialOverlay()) {
+      bannerText = 'TELEPORT · Click anywhere on the map';
+      bannerColor = 'var(--sky-500)';
     } else if (game.airStrike && !game.airStrike.launched && game.canLocalControlSpecialOverlay()) {
-      bannerText = 'AIR STRIKE · Click target zone (← / → flips plane direction)';
-      bannerColor = '#dc2626';
+      bannerText = 'AIR STRIKE · Click target (← / → flips)';
+      bannerColor = 'var(--red-500)';
     } else if (onlineStatusBanner) {
       bannerText = onlineStatusBanner;
-      bannerColor = '#d97706';
+      bannerColor = 'var(--gold-500)';
     } else if (game.bannerToast) {
       bannerText = game.bannerToast.text;
-      bannerColor = game.bannerToast.color || '#0284c7';
+      bannerColor = game.bannerToast.color || 'var(--olive-400)';
     } else if (game.mode === 'online' && game.activeTank && game.activeTank.playing) {
       const isMine = game.activeTank.type === 'tank' && game.activeTank.tankNumber === game.mySlot;
       if (!isMine) {
-        bannerText = `Waiting for ${pd.name}...`;
-        bannerColor = '#64748b';
+        bannerText = `${pd.name} …`;
+        bannerColor = 'var(--olive-400)';
       }
     }
 
     if (bannerText) {
       hudBanner.hidden = false;
-      hudBanner.textContent = bannerText;
+      if (hudBanner.textContent !== bannerText) hudBanner.textContent = bannerText;
       hudBanner.style.borderColor = bannerColor;
     } else {
       hudBanner.hidden = true;
     }
 
-    // Top-Right Scoreboard
+    // Top-right scoreboard
     renderScoreboard();
 
-    // Bottom Command Dock auto-dimming when shots fly or non-local turn
+    // Bottom clusters dim when shots fly or on a remote turn
     commandDock.classList.toggle('is-dimmed', !localCtrl);
     if (!localCtrl && (weaponDrawerOpen || shieldPopoverOpen)) {
       closePopovers();
     }
 
-    // Dock values
-    dockFuelVal.textContent = String(Math.round(pd.fuel));
     btnDriveLeft.disabled = !localCtrl || pd.fuel <= 0;
     btnDriveRight.disabled = !localCtrl || pd.fuel <= 0;
 
+    // Angle dial: arc from 0 deg (right) to the current angle, needle, value
     const ang = Math.round(t.rotace);
     dockAngleVal.textContent = `${ang}°`;
-    if (!draggingAngleSlider) {
-      dockAngleSlider.value = String(ang);
-    }
+    if (!draggingAngleSlider) dockAngleSlider.value = String(ang);
+    const arad = (Math.PI * (180 - Math.max(0, Math.min(180, ang)))) / 180;
+    const ax = 84 + 66 * Math.cos(arad), ay = 96 - 66 * Math.sin(arad);
+    // 0 deg points left (barrel drawn towards -x), 90 up, 180 right
+    dialArc.setAttribute('d', ang >= 180 ? 'M18 96A66 66 0 0 1 150 96' : `M18 96A66 66 0 0 1 ${ax.toFixed(1)} ${ay.toFixed(1)}`);
+    dialArc.style.display = ang <= 0 ? 'none' : '';
+    dialNeedle.setAttribute('x2', (84 + 20 * Math.cos(arad)).toFixed(1));
+    dialNeedle.setAttribute('y2', (96 - 20 * Math.sin(arad)).toFixed(1));
 
+    // Power ring: arc = power, hatched arc = locked range above the HP-based cap
     const pow = Math.round(t.power);
     dockPowerVal.textContent = String(pow);
-    dockMaxpowCap.textContent = maxPow < 100 ? `/${maxPow}` : '';
-    if (!draggingPowerSlider) {
-      dockPowerSlider.value = String(pow);
-    }
+    dockMaxpowCap.textContent = maxPow < 100 ? String(maxPow) : '';
+    if (!draggingPowerSlider) dockPowerSlider.value = String(pow);
+    const RING = 2 * Math.PI * 54;
+    powArc.style.strokeDasharray = `${((RING * pow) / 100).toFixed(1)} ${RING.toFixed(1)}`;
     if (maxPow < 100) {
-      dockPowerLock.hidden = false;
-      dockPowerLock.style.width = `${100 - maxPow}%`;
+      powLock.style.display = '';
+      powLock.style.strokeDasharray = `0 ${((RING * maxPow) / 100).toFixed(1)} ${((RING * (100 - maxPow)) / 100).toFixed(1)} ${RING.toFixed(1)}`;
     } else {
-      dockPowerLock.hidden = true;
+      powLock.style.display = 'none';
     }
+    btnFire.style.setProperty('--charge', String(pow / 100));
 
+    // Weapon selector: icon + ammo badge, stat gauges with real values
     const curW = WEAPONS[pd.cur_gun] || WEAPONS[0];
     dockWeaponName.textContent = curW.name;
+    btnWeaponDrawer.title = curW.name;
     dockWeaponAmmo.textContent = pd.cur_gun === 0 ? '∞' : String(pd.guns[pd.cur_gun] ?? 0);
     if (dockWeaponIcon.dataset.wid !== String(curW.id)) {
       dockWeaponIcon.dataset.wid = String(curW.id);
       dockWeaponIcon.innerHTML = getWeaponSvg(curW);
+      hudWstats.innerHTML = weaponStatRows(curW).map(([ic, v, col, val, tip]) => `<span title="${tip}">${ic}</span>${bar(v, col)}<span class="num">${val}</span>`).join('');
+      btnWeaponDrawer.classList.remove('swap');
+      void btnWeaponDrawer.offsetWidth;
+      btnWeaponDrawer.classList.add('swap');
     }
 
-    // Specials counts & enabled states
+    // Item keys: counts and enabled states
     spRepairCnt.textContent = String(pd.specials[1] || 0);
     btnSpRepair.disabled = !localCtrl || pd.specials[1] <= 0 || pd.energy >= pd.max_energy;
 
@@ -1419,7 +1613,7 @@ async function boot() {
     spTeleCnt.textContent = String(pd.specials[7] || 0);
     btnSpTele.disabled = !localCtrl || pd.specials[7] <= 0;
 
-    btnFire.disabled = !localCtrl;
+    btnFire.disabled = !localCtrl || paused;
 
     if (weaponDrawerOpen) renderWeaponDrawer(t);
     if (shieldPopoverOpen) renderShieldPopover(t);
@@ -1461,6 +1655,108 @@ async function boot() {
     game.setPower(v);
   });
 
+  // ==================== OLIVE OPS HUD INTERACTIONS ====================
+
+  let hudLast = { tank: -1, hp: 0, cash: 0 };
+
+  // Pause: freezes local matches; online matches keep running (overlay only)
+  let paused = false;
+  function setPaused(on) {
+    paused = Boolean(on) && game.scene === 'battle';
+    screenPause.hidden = !paused;
+    pauseNote.hidden = !(paused && game.mode === 'online');
+    if (paused) {
+      closePopovers();
+      game.clearKeys();
+    }
+  }
+  btnHudPause.addEventListener('click', () => { sound.unlock(); setPaused(true); });
+  btnPauseResume.addEventListener('click', () => setPaused(false));
+  screenPause.addEventListener('pointerdown', (ev) => { if (ev.target === screenPause) setPaused(false); });
+
+  // Angle dial: drag around the hub sets the angle (0 = left, 90 = up, 180 = right); wheel nudges it
+  function angleFromPointer(ev) {
+    const r = angleDial.getBoundingClientRect();
+    const cx = r.left + r.width * (84 / 168);
+    const cy = r.top + r.height * (96 / 118);
+    const a = Math.atan2(cy - ev.clientY, ev.clientX - cx);
+    let deg = 180 - (a * 180) / Math.PI;
+    if (deg > 270) deg -= 360;
+    return Math.round(Math.max(0, Math.min(180, deg)));
+  }
+  function setAngleFromUi(v) {
+    dockAngleSlider.value = String(v);
+    game.setAngle(v);
+  }
+  angleDial.addEventListener('pointerdown', (ev) => {
+    if (!game.canLocalControl()) return;
+    sound.unlock();
+    draggingAngleSlider = true;
+    angleDial.setPointerCapture(ev.pointerId);
+    setAngleFromUi(angleFromPointer(ev));
+  });
+  angleDial.addEventListener('pointermove', (ev) => {
+    if (draggingAngleSlider && angleDial.hasPointerCapture(ev.pointerId)) setAngleFromUi(angleFromPointer(ev));
+  });
+  const endAngleDrag = () => { draggingAngleSlider = false; };
+  angleDial.addEventListener('pointerup', endAngleDrag);
+  angleDial.addEventListener('pointercancel', endAngleDrag);
+  angleDial.addEventListener('wheel', (ev) => {
+    if (!game.canLocalControl()) return;
+    ev.preventDefault();
+    setAngleFromUi(Math.max(0, Math.min(180, Number(dockAngleSlider.value) + (ev.deltaY < 0 ? 1 : -1))));
+  }, { passive: false });
+
+  // Power ring: vertical drag (up = more) or angular position on the ring; wheel nudges it
+  function setPowerFromUi(v) {
+    const t = game.activeTank;
+    const cap = t ? getMaxPower(t.data.energy) : 100;
+    const val = Math.max(0, Math.min(cap, Math.round(v)));
+    dockPowerSlider.value = String(val);
+    game.setPower(val);
+  }
+  function powerFromPointer(ev) {
+    const r = powerRing.getBoundingClientRect();
+    const a = Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY);
+    return ((a + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * 100;
+  }
+  powerRing.addEventListener('pointerdown', (ev) => {
+    if (!game.canLocalControl()) return;
+    sound.unlock();
+    draggingPowerSlider = true;
+    powerRing.setPointerCapture(ev.pointerId);
+    setPowerFromUi(powerFromPointer(ev));
+  });
+  powerRing.addEventListener('pointermove', (ev) => {
+    if (draggingPowerSlider && powerRing.hasPointerCapture(ev.pointerId)) setPowerFromUi(powerFromPointer(ev));
+  });
+  const endPowerDrag = () => { draggingPowerSlider = false; };
+  powerRing.addEventListener('pointerup', endPowerDrag);
+  powerRing.addEventListener('pointercancel', endPowerDrag);
+  powerRing.addEventListener('wheel', (ev) => {
+    if (!game.canLocalControl()) return;
+    ev.preventDefault();
+    setPowerFromUi(Number(dockPowerSlider.value) + (ev.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+
+  // FIRE press: squash + bounce, orange shock wave, short flash (variant 4B glow button)
+  function animateFirePress() {
+    btnFire.animate([
+      { transform: 'scale(1)' },
+      { transform: 'scale(.86, .8)', offset: 0.25 },
+      { transform: 'scale(1.08)', offset: 0.6 },
+      { transform: 'scale(1)' },
+    ], { duration: 380, easing: 'cubic-bezier(.3,.7,.4,1.3)' });
+    const wave = document.createElement('span');
+    wave.className = 'fire-wave';
+    btnFire.appendChild(wave);
+    wave.animate([
+      { transform: 'scale(.9)', opacity: 0.85 },
+      { transform: 'scale(1.9)', opacity: 0 },
+    ], { duration: 520, easing: 'ease-out' }).onfinish = () => wave.remove();
+  }
+
+
   btnWeaponPrev.addEventListener('click', () => { sound.unlock(); game.cycleWeapon(-1); });
   btnWeaponNext.addEventListener('click', () => { sound.unlock(); game.cycleWeapon(1); });
 
@@ -1496,6 +1792,8 @@ async function boot() {
   btnFire.addEventListener('click', () => {
     sound.unlock();
     closePopovers();
+    if (btnFire.disabled) return;
+    animateFirePress();
     game.fireCurrentTank();
   });
 
@@ -1543,11 +1841,10 @@ async function boot() {
 
   const toggleSoundMute = () => {
     const muted = sound.toggleMute();
-    const glyph = muted ? '🔇' : '🔊';
-    btnMenuMute.textContent = glyph;
-    btnMenuMute.classList.toggle('active-muted', muted);
-    btnHudMute.textContent = glyph;
-    btnHudMute.classList.toggle('active-muted', muted);
+    for (const b of [btnMenuMute, btnHudMute]) {
+      b.innerHTML = muted ? IC.mute : IC.sound;
+      b.classList.toggle('active-muted', muted);
+    }
   };
   btnMenuMute.addEventListener('click', toggleSoundMute);
   btnHudMute.addEventListener('click', toggleSoundMute);
@@ -1557,6 +1854,7 @@ async function boot() {
     lobbyModal.hidden = true;
     savesModal.hidden = true;
     closePopovers();
+    setPaused(false);
     game.resetToTitle();
   };
   btnMenuHome.addEventListener('click', returnToTitle);
@@ -1802,9 +2100,11 @@ async function boot() {
       if (!savesModal.hidden) { savesModal.hidden = true; savesOpenedFromLobby = false; return; }
       if (!lobbyModal.hidden) { lobbyModal.hidden = true; return; }
       if (weaponDrawerOpen || shieldPopoverOpen) { closePopovers(); return; }
+      if (game.scene === 'battle') { ev.preventDefault(); setPaused(!paused); return; }
     }
 
     if (!lobbyModal.hidden || !controlsModal.hidden || !savesModal.hidden || inTextField) return;
+    if (paused && ev.code !== 'KeyF') return;
 
     // Dedicated Fullscreen hotkey ('F')
     if (ev.code === 'KeyF' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
@@ -1831,6 +2131,10 @@ async function boot() {
     const elapsed = now - lastTime;
     if (elapsed <= 0) return;
     lastTime = now;
+    if (paused && game.mode !== 'online') {
+      acc = 0;
+      return;
+    }
     const isOnline = game.mode === 'online';
     const speedMult = game.getSimSpeed();
     const maxDt = isOnline ? 30000 : 120;
@@ -1894,7 +2198,7 @@ async function boot() {
     stepSimulation(now);
     syncUI();
 
-    // Full-viewport HiDPI Paper-Cut render (centered 550x400 arena + edge-to-edge world)
+    // Full-viewport HiDPI render (centered 550x400 arena + edge-to-edge world)
     ctx.setTransform(
       vp.scale * vp.dpr,
       0,
