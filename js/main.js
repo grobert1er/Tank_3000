@@ -1524,7 +1524,7 @@ async function boot() {
     hudWindArrow.classList.toggle('calm', Math.abs(wind) <= 1);
     hudWindArrow.style.width = `${Math.round(22 + Math.min(1, Math.abs(wind) / 60) * 18)}px`;
 
-    if (game.turnTimerSec > 0 && game.activeTank && game.activeTank.type === 'tank' && game.activeTank.playing) {
+    if (game.turnTimerSec > 0 && game.activeTank && game.activeTank.playing) {
       const secs = Math.max(0, Math.ceil(game.turnTicksLeft / FPS));
       hudTimerBadge.hidden = false;
       hudTimerVal.textContent = String(secs);

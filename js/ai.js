@@ -1,18 +1,24 @@
-// 5-difficulty AI artillery controller with physics ballistic solver,
-// smart weapon/special usage, air-strike evasion, and full between-round shop economy.
+// 5-difficulty fair-play AI artillery controller:
+// uses the exact same integer controls, movement speed, turn timer, shop prices,
+// and human-like ballistic estimation + follow-up bracketing (no aimbot or hidden lookahead).
 
 import {
   STAGE_W, STAGE_H, WEAPONS, SPECIALS, SHIELD_TIERS, SOUNDS,
   MAX_UPGRADE_LEVEL, getMaxPower,
 } from './constants.js';
-import { rollerAvgTopY } from './weapons.js';
 
-// Difficulty profiles: scatter shrinks on follow-up shots against the same target
+// Fair human-like difficulty profiles:
+// - Cold shots against a new/moved target require visual range & wind estimation
+// - Consecutive shots at a stationary target tighten via bracketing down to a human precision floor
+// - Moving with Fuel, Teleporting, or strong wind shifts reset/loosen ranging lock
 const DIFFICULTY_PROFILE = {
   Very_easy: {
-    rotScatter: 10.5,
-    powScatter: 11.5,
-    followUpDecay: 0.85,
+    rotScatter: 12.0,
+    powScatter: 13.0,
+    minRotFloor: 4.5,
+    minPowFloor: 5.0,
+    windErrPct: 0.45,
+    followUpDecay: 0.86,
     airStrikeJitter: 45,
     useRepairThresh: 0.35,
     maxRepairsPerTurn: 1,
@@ -27,9 +33,12 @@ const DIFFICULTY_PROFILE = {
     shopMaxTier: 1,
   },
   easy: {
-    rotScatter: 6.0,
-    powScatter: 7.0,
-    followUpDecay: 0.75,
+    rotScatter: 8.0,
+    powScatter: 9.0,
+    minRotFloor: 3.0,
+    minPowFloor: 3.5,
+    windErrPct: 0.30,
+    followUpDecay: 0.78,
     airStrikeJitter: 28,
     useRepairThresh: 0.45,
     maxRepairsPerTurn: 1,
@@ -44,10 +53,13 @@ const DIFFICULTY_PROFILE = {
     shopMaxTier: 2,
   },
   normal: {
-    rotScatter: 2.6,
-    powScatter: 3.2,
-    followUpDecay: 0.62,
-    airStrikeJitter: 14,
+    rotScatter: 5.5,
+    powScatter: 6.5,
+    minRotFloor: 2.0,
+    minPowFloor: 2.2,
+    windErrPct: 0.18,
+    followUpDecay: 0.68,
+    airStrikeJitter: 16,
     useRepairThresh: 0.6,
     maxRepairsPerTurn: 2,
     shieldChance: 0.65,
@@ -61,15 +73,18 @@ const DIFFICULTY_PROFILE = {
     shopMaxTier: 3,
   },
   hard: {
-    rotScatter: 0.85,
-    powScatter: 1.0,
-    followUpDecay: 0.4,
-    airStrikeJitter: 5,
+    rotScatter: 3.8,
+    powScatter: 4.5,
+    minRotFloor: 1.2,
+    minPowFloor: 1.4,
+    windErrPct: 0.11,
+    followUpDecay: 0.56,
+    airStrikeJitter: 9,
     useRepairThresh: 0.72,
-    maxRepairsPerTurn: 3,
+    maxRepairsPerTurn: 2,
     shieldChance: 0.85,
-    shieldHpThresh: 0.95,
-    useSpecialWeaponsChance: 0.92,
+    shieldHpThresh: 0.92,
+    useSpecialWeaponsChance: 0.9,
     useTeleport: true,
     useRollers: true,
     smartTarget: true,
@@ -78,15 +93,18 @@ const DIFFICULTY_PROFILE = {
     shopMaxTier: 4,
   },
   very_hard: {
-    rotScatter: 0.15,
-    powScatter: 0.2,
-    followUpDecay: 0.0,
-    airStrikeJitter: 0,
+    rotScatter: 2.5,
+    powScatter: 3.0,
+    minRotFloor: 0.9,
+    minPowFloor: 1.0,
+    windErrPct: 0.06,
+    followUpDecay: 0.46,
+    airStrikeJitter: 4,
     useRepairThresh: 0.78,
-    maxRepairsPerTurn: 4,
-    shieldChance: 0.95,
-    shieldHpThresh: 1.01,
-    useSpecialWeaponsChance: 1.0,
+    maxRepairsPerTurn: 2,
+    shieldChance: 0.92,
+    shieldHpThresh: 0.98,
+    useSpecialWeaponsChance: 0.96,
     useTeleport: true,
     useRollers: true,
     smartTarget: true,
@@ -100,12 +118,14 @@ function getProfile(dif) {
   return DIFFICULTY_PROFILE[dif] || DIFFICULTY_PROFILE.normal;
 }
 
-// ==================== EXACT BALLISTIC TRAJECTORY SIMULATOR ====================
+// ==================== BALLISTIC ARC ESTIMATOR (INTEGER CONTROLS ONLY) ====================
 
 function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
   const terrain = game.terrain;
   const tanks = game.tanks;
-  const vitr = terrain.vitr;
+  const vitr = opts.assumedVitr !== undefined ? opts.assumedVitr : terrain.vitr;
+  const tx = opts.aimX !== undefined ? opts.aimX : target.x;
+  const ty = opts.aimY !== undefined ? opts.aimY : target.y;
   const muzzle = tank.getMuzzlePos ? tank.getMuzzlePos(rotace) : { x: tank.x, y: tank.y - 1 };
   const x0 = muzzle.x;
   const y0 = muzzle.y;
@@ -114,8 +134,6 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
   let vox = Math.cos((Math.PI / 180) * uhel) * power;
   const voy = Math.sin(0.017 * uhel) * power;
   const gHalf = 9.81 / 2;
-  const isRoller = Boolean(opts.isRoller);
-  const uphill = Boolean(opts.uphill);
 
   let selfProtect = true;
   let t = 0;
@@ -135,18 +153,18 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
         y,
         t,
         voy,
-        dist: Math.hypot(x - target.x, y - target.y),
+        dist: Math.hypot(x - tx, y - ty),
         selfDist: Math.hypot(x - tank.x, y - tank.y),
       };
     }
 
-    // Tank / shield collision check
+    // Tank collision check
     for (let i = 0; i < tanks.length; i++) {
       const other = tanks[i];
       if (!other.data.live || other.data.energy <= 0) continue;
       if (other.tankNumber !== tank.tankNumber) {
-        if (other.hitTestProjectile(x, y, 1.5, 1.5, true)) {
-          const isTarget = other.tankNumber === target.tankNumber;
+        if (other.hitTestProjectile(x, y, 1.5, 1.5)) {
+          const isTarget = opts.aimX === undefined && other.tankNumber === target.tankNumber;
           return {
             hit: true,
             oob: false,
@@ -158,11 +176,11 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
             y,
             t,
             voy,
-            dist: isTarget ? 0 : Math.hypot(x - target.x, y - target.y),
+            dist: isTarget ? 0 : Math.hypot(x - tx, y - ty),
             selfDist: Math.hypot(x - tank.x, y - tank.y),
           };
         }
-      } else if (!selfProtect && other.hitTestProjectile(x, y, 1.5, 1.5, true)) {
+      } else if (!selfProtect && other.hitTestProjectile(x, y, 1.5, 1.5)) {
         return {
           hit: true,
           oob: false,
@@ -173,22 +191,19 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
           y,
           t,
           voy,
-          dist: Math.hypot(x - target.x, y - target.y),
+          dist: Math.hypot(x - tx, y - ty),
           selfDist: 0,
         };
       }
     }
 
-    if (selfProtect && !tank.hitTestProjectile(x, y, 1.5, 1.5, true)) {
+    if (selfProtect && !tank.hitTestProjectile(x, y, 1.5, 1.5)) {
       selfProtect = false;
     }
 
     // Terrain impact
     if (x >= 0 && x < STAGE_W && terrain.hitPoint(x, y, 1.5)) {
-      if (isRoller) {
-        return simulateRollPhase(tank, target, game, x, uphill, t, voy);
-      }
-      const dist = Math.hypot(x - target.x, y - target.y);
+      const dist = Math.hypot(x - tx, y - ty);
       const selfDist = Math.hypot(x - tank.x, y - tank.y);
       return {
         hit: true,
@@ -225,83 +240,48 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
   };
 }
 
-function simulateRollPhase(tank, target, game, startX, uphill, impactT, voy) {
-  const terrain = game.terrain;
-  const tanks = game.tanks;
-  let rx = startX;
-  let smer = null;
-  let rollStart = true;
+// Human-like slope check for rollers: look at visible hillsides adjacent to the target
+// rather than running a hidden pixel-by-pixel roller physics simulation.
+function findHumanRollerAimPoint(target, terrain, uphill) {
+  const tx = Math.round(target.x);
+  const ty = terrain.topY(tx);
+  let bestSpot = null;
+  let bestSlope = 0;
 
-  for (let step = 0; step < 260; step++) {
-    const ix = Math.round(rx);
-    if (ix <= 2 || ix >= STAGE_W - 3) {
-      return {
-        hit: false, oob: true, direct: false, hitTarget: false, selfHit: false,
-        x: rx, y: terrain.topY(Math.max(0, Math.min(STAGE_W - 1, ix))), t: impactT, voy,
-        dist: 999, selfDist: 999,
-      };
-    }
-    const cury = terrain.topY(ix);
+  for (const side of [-1, 1]) {
+    for (const off of [24, 38, 52]) {
+      const sx = Math.max(18, Math.min(STAGE_W - 18, tx + side * off));
+      const sy = terrain.topY(sx);
+      if (sy > STAGE_H - 25) continue;
+      // Downhill roller (V1): wants landing spot HIGHER (smaller Y) than target with continuous downhill slope
+      // Uphill roller (V2): wants landing spot LOWER (larger Y) than target with continuous uphill slope
+      const deltaY = uphill ? (sy - ty) : (ty - sy);
+      if (deltaY < 8) continue;
 
-    for (let i = 0; i < tanks.length; i++) {
-      const other = tanks[i];
-      if (!other.data.live || other.data.energy <= 0) continue;
-      if (other.hitTestProjectile(rx, cury, 1.5, 1.5, true)) {
-        const isSelf = other.tankNumber === tank.tankNumber;
-        const isTarget = other.tankNumber === target.tankNumber;
-        return {
-          hit: true, oob: false, direct: isTarget, hitTarget: isTarget, hitEnemy: !isSelf, selfHit: isSelf,
-          x: rx, y: cury, t: impactT, voy,
-          dist: isTarget ? 0 : Math.hypot(rx - target.x, cury - target.y),
-          selfDist: isSelf ? 0 : Math.hypot(rx - tank.x, cury - tank.y),
-        };
+      // Verify the visible midpoint sits along the slope (no tall blocking ridge in between)
+      const midY = terrain.topY(Math.round((tx + sx) * 0.5));
+      const blocked = uphill
+        ? midY > Math.max(ty, sy) + 6
+        : midY < Math.min(ty, sy) - 6;
+      if (blocked) continue;
+
+      if (deltaY > bestSlope) {
+        bestSlope = deltaY;
+        bestSpot = { x: sx, y: sy };
       }
-    }
-
-    const curAvg = rollerAvgTopY(terrain, ix);
-    const leftAvg = rollerAvgTopY(terrain, ix - 2);
-    const rightAvg = rollerAvgTopY(terrain, ix + 2);
-
-    if (rollStart) {
-      if (!uphill) {
-        if (leftAvg < curAvg - 1.5 && rightAvg < curAvg - 1.5) break;
-        smer = leftAvg >= rightAvg ? 'left' : 'right';
-      } else {
-        if (leftAvg > curAvg + 1.5 && rightAvg > curAvg + 1.5) break;
-        smer = leftAvg <= rightAvg ? 'left' : 'right';
-      }
-      rollStart = false;
-    }
-
-    const dir = smer === 'left' ? -1 : 1;
-    const nextAvg = rollerAvgTopY(terrain, ix + dir * 2);
-    const canContinue = uphill
-      ? nextAvg <= curAvg + 2.0
-      : nextAvg >= curAvg - 2.0;
-
-    if (canContinue) {
-      rx += dir;
-    } else {
-      break;
     }
   }
-
-  const ry = terrain.topY(Math.max(0, Math.min(STAGE_W - 1, Math.round(rx))));
-  const dist = Math.hypot(rx - target.x, ry - target.y);
-  const selfDist = Math.hypot(rx - tank.x, ry - tank.y);
-  return {
-    hit: true, oob: false, direct: dist <= 10, hitTarget: dist <= 16, hitEnemy: dist <= 16, selfHit: selfDist <= 14,
-    x: rx, y: ry, t: impactT, voy, dist, selfDist,
-  };
+  return bestSpot;
 }
 
-// Find optimal (rotace, power) using coarse physics sweep + integer local refinement
+// Find integer (rotace, power) solution using strictly whole-integer angles & powers (same grid as humans!)
 export function solveBallisticShot(tank, target, game, opts = {}) {
   const maxPow = Math.max(1, getMaxPower(tank.data.energy));
   const minSafeSelf = opts.minSafeSelf ?? 18;
   const requireApexSplit = Boolean(opts.requireApexSplit);
-  const targetRight = target.x >= tank.x;
-  const vitr = game.terrain.vitr;
+  const aimX = opts.aimX !== undefined ? opts.aimX : target.x;
+  const targetRight = aimX >= tank.x;
+  const vitr = opts.assumedVitr !== undefined ? opts.assumedVitr : game.terrain.vitr;
 
   // Build candidate angle range (allow firing slightly against steep winds)
   const rotMin = targetRight ? (vitr > 20 ? 72 : 91) : 2;
@@ -349,6 +329,7 @@ export function solveBallisticShot(tank, target, game, opts = {}) {
     best = { rot: fbRot, pow: fbPow, sim: fbSim, sc: scoreCandidate(fbSim, fbRot) };
   }
 
+  // Strictly integer local refinement (matches human 1-deg / 1-power discrete controls; zero sub-integer precision)
   const visited = new Set();
   for (let si = 0; si < topSeeds.length; si++) {
     const seed = topSeeds[si];
@@ -361,22 +342,6 @@ export function solveBallisticShot(tank, target, game, opts = {}) {
         const key = rot * 200 + pow;
         if (visited.has(key)) continue;
         visited.add(key);
-        const sim = simulateTrajectory(tank, target, game, rot, pow, opts);
-        const sc = scoreCandidate(sim, rot);
-        if (sc < best.sc) {
-          best = { rot, pow, sim, sc };
-        }
-      }
-    }
-  }
-
-  if (!best.sim.direct && best.sim.dist < 40) {
-    const baseR = best.rot;
-    const baseP = best.pow;
-    for (let dr = -1; dr <= 1; dr += 0.5) {
-      for (let dp = -1; dp <= 1; dp += 0.5) {
-        const rot = Math.max(1, Math.min(179, baseR + dr));
-        const pow = Math.max(1, Math.min(maxPow, baseP + dp));
         const sim = simulateTrajectory(tank, target, game, rot, pow, opts);
         const sc = scoreCandidate(sim, rot);
         if (sc < best.sc) {
@@ -508,7 +473,7 @@ function aiUseDefensiveSpecials(tank, game, prof) {
   return threatenedStrike;
 }
 
-function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
+function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike, assumedVitr) {
   const guns = tank.data.guns;
   const rng = game.aiRng || game.rng;
 
@@ -522,6 +487,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
 
   const baseSol = solveBallisticShot(tank, target, game, {
     minSafeSelf: prof.selfSafeCheck ? 20 : 0,
+    assumedVitr,
   });
 
   const blocked = !baseSol.sim.hitTarget && baseSol.sim.dist > 32;
@@ -543,7 +509,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
     return {
       action: 'astrike',
       gun: 13,
-      targetX: Math.max(25, Math.min(STAGE_W - 25, target.x + jitter)),
+      targetX: Math.max(25, Math.min(STAGE_W - 25, Math.round(target.x + jitter))),
       uhel: target.x >= tank.x ? 0 : 180,
     };
   }
@@ -572,12 +538,16 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
         if (guns[r.id] <= 0) continue;
         if (prof.selfSafeCheck && distToTarget < r.safe) continue;
         if (!blocked && rng.nextFloat() > 0.35) continue;
+        // Human-like slope read: pick a visible slope leading toward the target (no hidden roller oracle)
+        const slopeSpot = findHumanRollerAimPoint(target, game.terrain, r.uphill);
+        if (!slopeSpot) continue;
         const rSol = solveBallisticShot(tank, target, game, {
-          isRoller: true,
-          uphill: r.uphill,
+          aimX: slopeSpot.x,
+          aimY: slopeSpot.y,
+          assumedVitr,
           minSafeSelf: prof.selfSafeCheck ? r.safe : 0,
         });
-        if (rSol.sim.hitTarget && (!prof.selfSafeCheck || rSol.sim.selfDist >= r.safe)) {
+        if (rSol.sim.dist <= 22 && (!prof.selfSafeCheck || rSol.sim.selfDist >= r.safe)) {
           return { action: 'fire', gun: r.id, sol: rSol };
         }
       }
@@ -591,6 +561,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
       const shSol = solveBallisticShot(tank, target, game, {
         minSafeSelf: prof.selfSafeCheck ? 38 : 0,
         requireApexSplit: true,
+        assumedVitr,
       });
       if (shSol.sim.dist <= 28 && (shSol.sim.voy || 0) >= 10) {
         return { action: 'fire', gun: sid, sol: shSol };
@@ -616,7 +587,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
       }
       const sol =
         prof.selfSafeCheck && baseSol.sim.selfDist < b.safe
-          ? solveBallisticShot(tank, target, game, { minSafeSelf: b.safe })
+          ? solveBallisticShot(tank, target, game, { minSafeSelf: b.safe, assumedVitr })
           : baseSol;
       if (!prof.selfSafeCheck || sol.sim.selfDist >= b.safe) {
         return { action: 'fire', gun: b.id, sol };
@@ -820,22 +791,20 @@ export function aiBuyInShop(slot, game) {
   }
 }
 
-// ==================== SMOOTH AIM ANIMATION & MAIN AI TICK ====================
+// ==================== HUMAN-PACED INTEGER AIMING & MAIN AI TICK ====================
 
 export function aiPrepareShot(tank, game) {
   let prep = true;
-  const targetRot = Math.max(0, Math.min(180, Math.round(tank.pRotace * 2) / 2));
+  // Strict whole-integer targets (exact same 0..180 deg and 0..maxPow grid as humans)
+  const targetRot = Math.max(0, Math.min(180, Math.round(tank.pRotace)));
   const maxPow = Math.max(0, getMaxPower(tank.data.energy));
-  const targetPow = Math.max(0, Math.min(maxPow, Math.round(tank.pPower * 2) / 2));
+  const targetPow = Math.max(0, Math.min(maxPow, Math.round(tank.pPower)));
 
-  const diffRot = Math.abs(tank.rotace - targetRot);
-  if (diffRot > 0.25) {
-    const sp = diffRot < 2 ? diffRot : diffRot < 10 ? 1.5 : Math.floor(diffRot / 6);
-    if (targetRot < tank.rotace) {
-      tank.rotace = Math.max(targetRot, tank.rotace - sp);
-    } else {
-      tank.rotace = Math.min(targetRot, tank.rotace + sp);
-    }
+  const curRot = Math.round(tank.rotace);
+  const diffRot = Math.abs(curRot - targetRot);
+  if (diffRot > 0) {
+    const step = Math.min(diffRot, diffRot > 18 ? 3 : 2);
+    tank.rotace = targetRot < curRot ? curRot - step : curRot + step;
     prep = false;
     game.sound.play(SOUNDS.TURRET_MOVE, { volume: 0.35, noMultiple: true });
   } else {
@@ -843,29 +812,14 @@ export function aiPrepareShot(tank, game) {
     game.sound.stop(SOUNDS.TURRET_MOVE);
   }
 
-  const diffPow = Math.abs(tank.power - targetPow);
-  if (diffPow > 0.25) {
-    const spPow = diffPow < 2 ? diffPow : diffPow < 10 ? 1.5 : Math.floor(diffPow / 6);
-    if (targetPow < tank.power) {
-      tank.power = Math.max(targetPow, tank.power - spPow);
-    } else {
-      tank.power = Math.min(targetPow, tank.power + spPow);
-    }
+  const curPow = Math.round(tank.power);
+  const diffPow = Math.abs(curPow - targetPow);
+  if (diffPow > 0) {
+    const stepPow = Math.min(diffPow, 2);
+    tank.power = targetPow < curPow ? curPow - stepPow : curPow + stepPow;
     prep = false;
   } else {
     tank.power = targetPow;
-  }
-
-  if (tank.pMove && Math.round(tank.pX) !== Math.round(tank.x) && tank.data.fuel > 0) {
-    const prevX = tank.x;
-    const moved = Math.round(tank.pX) < Math.round(tank.x)
-      ? tank.moveLeft(game.tanks)
-      : tank.moveRight(game.tanks);
-    if (!moved || Math.abs(tank.x - prevX) < 0.05) {
-      tank.pMove = false;
-    } else {
-      prep = false;
-    }
   }
 
   return prep;
@@ -874,26 +828,103 @@ export function aiPrepareShot(tank, game) {
 export function tickAI(tank, game) {
   if (!tank.playing || tank.type !== 'ai' || !tank.data.live || tank.data.energy <= 0) return;
 
+  const prof = getProfile(tank.dif);
+
+  // Phase 1: Turn start — use defensive specials and decide whether to drive out of an Air Strike flare FIRST
   if (tank.firstFrame) {
     tank._aiTurnFrames = 0;
-    const prof = getProfile(tank.dif);
-    const prevTargetNum = tank.target?.tankNumber ?? 0;
+    tank._aiPhase = 'plan';
+    tank.pMove = false;
+    tank.firstFrame = false;
 
-    // 1. Defensive specials & check for incoming Air Strike flares
     const threatenedStrike = aiUseDefensiveSpecials(tank, game, prof);
+    tank._aiThreatenedStrike = threatenedStrike;
 
-    // 2. Select best target
+    // Escape Air Strike via Teleport (consumes turn, exact same rule as human)
+    if (threatenedStrike && prof.useTeleport && tank.data.specials[7] > 0) {
+      const spot = findBestTeleportSpot(tank, game);
+      if (Math.abs(spot.x - threatenedStrike.targetX) >= 80) {
+        game.beginTeleport(false, true);
+        if (game.teleport) {
+          tank.firstFrame = true;
+          game.teleport.cursorX = spot.x;
+          game.teleport.cursorY = spot.y;
+          game._aiPendingTeleport = { x: spot.x, y: spot.y, delay: 10 };
+          return;
+        }
+      }
+    }
+
+    // Or drive out of the Air Strike zone using Fuel FIRST, then aim from the new position!
+    if (threatenedStrike && tank.data.fuel > 10 && prof.shopMaxTier >= 2) {
+      const escapeDir = tank.x >= threatenedStrike.targetX ? 1 : -1;
+      const targetEscX = Math.max(30, Math.min(STAGE_W - 30, threatenedStrike.targetX + escapeDir * 78));
+      if (Math.abs(targetEscX - tank.x) > 10) {
+        tank.pX = targetEscX;
+        tank.pMove = true;
+        tank._aiPhase = 'move';
+        return;
+      }
+    }
+  }
+
+  tank._aiTurnFrames = (tank._aiTurnFrames || 0) + 1;
+
+  // Phase 1b: Sequential driving (never drives & aims simultaneously; pays exact human fuel/hill rules)
+  if (tank._aiPhase === 'move') {
+    const canMove =
+      tank.pMove &&
+      tank.data.fuel > 0 &&
+      Math.abs(tank.pX - tank.x) > 1.5 &&
+      tank._aiTurnFrames < 55;
+    if (canMove) {
+      const prevX = tank.x;
+      const moved = tank.pX < tank.x
+        ? (tank.x > 10 && tank.left ? tank.moveLeft(game.tanks) : false)
+        : (tank.x < STAGE_W - 10 && tank.right ? tank.moveRight(game.tanks) : false);
+      if (moved && Math.abs(tank.x - prevX) >= 0.05) {
+        return; // Keep driving next tick before aiming
+      }
+    }
+    tank.pMove = false;
+    tank.moving = false;
+    tank._aiPhase = 'plan';
+  }
+
+  // Phase 2: Estimate shot from current position with human-like wind & range estimation + bracketing
+  if (tank._aiPhase === 'plan') {
+    const prevTargetNum = tank.target?.tankNumber ?? 0;
     const target = aiSelectTarget(tank, game);
     if (!target) return;
 
-    if (target.tankNumber !== prevTargetNum) {
+    // Reset ranging lock if target changed, moved noticeably with Fuel/Teleport, or bot itself moved
+    const targetMoved =
+      tank.aiLastTargetX === undefined ||
+      Math.hypot(target.x - tank.aiLastTargetX, target.y - tank.aiLastTargetY) > 18;
+    const selfMoved =
+      tank.aiLastSelfX === undefined ||
+      Math.abs(tank.x - tank.aiLastSelfX) > 14;
+    if (target.tankNumber !== prevTargetNum || targetMoved || selfMoved) {
       tank.aiConsecShots = 0;
     } else {
       tank.aiConsecShots = (tank.aiConsecShots || 0) + 1;
     }
 
-    // 3. Pick weapon & compute ballistic plan
-    const plan = aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike);
+    // Strong wind shift loosens ranging lock (just like a human re-estimating wind!)
+    const curWind = game.terrain.vitr;
+    const windShift = tank.aiLastWind !== undefined ? Math.abs(curWind - tank.aiLastWind) : 0;
+    if (windShift > 12) {
+      tank.aiConsecShots = Math.max(0, (tank.aiConsecShots || 0) - 1);
+    }
+
+    const aiRng = game.aiRng || game.rng;
+    const decay = Math.pow(prof.followUpDecay, tank.aiConsecShots || 0);
+    // Human wind judgment error (shrinks on follow-ups, rebounds if wind shifted)
+    const windDecay = windShift > 12 ? 1.0 : Math.max(0.35, decay);
+    const windNoise = (aiRng.nextFloat() * 2 - 1) * Math.max(4, Math.abs(curWind)) * prof.windErrPct * windDecay;
+    const assumedVitr = curWind + windNoise;
+
+    const plan = aiPickWeaponAndPlan(tank, target, game, prof, tank._aiThreatenedStrike, assumedVitr);
 
     if (plan.action === 'teleport') {
       game.beginTeleport(false, true);
@@ -908,7 +939,11 @@ export function tickAI(tank, game) {
 
     if (plan.action === 'astrike') {
       game.selectWeapon(plan.gun, false, true);
-      tank.lastWind = game.terrain.vitr;
+      tank.lastWind = curWind;
+      tank.aiLastWind = curWind;
+      tank.aiLastTargetX = target.x;
+      tank.aiLastTargetY = target.y;
+      tank.aiLastSelfX = tank.x;
       game.fireCurrentTank();
       if (game.airStrike) {
         tank.firstFrame = true;
@@ -922,41 +957,39 @@ export function tickAI(tank, game) {
 
     const sol = plan.sol || solveBallisticShot(tank, target, game, {
       minSafeSelf: prof.selfSafeCheck ? 20 : 0,
+      assumedVitr,
     });
     const gunId = typeof plan.gun === 'number' ? plan.gun : 0;
     game.selectWeapon(gunId, false, true);
 
-    const decay = Math.pow(prof.followUpDecay, tank.aiConsecShots || 0);
-    const aiRng = game.aiRng || game.rng;
-    const rotErr = (aiRng.nextFloat() * 2 - 1) * prof.rotScatter * decay;
-    const powErr = (aiRng.nextFloat() * 2 - 1) * prof.powScatter * decay;
+    // Distance-scaled human scatter with a realistic non-zero floor, strictly integer-rounded
+    const dist = Math.hypot(tank.x - target.x, tank.y - target.y);
+    const distScale = 0.65 + 0.55 * Math.min(1.2, dist / 300);
+    const effRotScatter = Math.max(prof.minRotFloor, prof.rotScatter * decay) * distScale;
+    const effPowScatter = Math.max(prof.minPowFloor, prof.powScatter * decay) * distScale;
+    const rotErr = (aiRng.nextFloat() * 2 - 1) * effRotScatter;
+    const powErr = (aiRng.nextFloat() * 2 - 1) * effPowScatter;
     const maxPow = Math.max(0, getMaxPower(tank.data.energy));
     const minPow = Math.min(2, maxPow);
 
-    tank.pRotace = Math.max(1, Math.min(179, sol.rot + rotErr));
-    tank.pPower = Math.max(minPow, Math.min(maxPow, sol.pow + powErr));
-    tank.pMove = false;
-
-    // If threatened by an incoming Air Strike and didn't teleport, drive out of the flare zone using fuel!
-    if (threatenedStrike && tank.data.fuel > 10 && prof.shopMaxTier >= 2) {
-      const escapeDir = tank.x >= threatenedStrike.targetX ? 1 : -1;
-      const targetEscX = Math.max(30, Math.min(STAGE_W - 30, threatenedStrike.targetX + escapeDir * 78));
-      if (Math.abs(targetEscX - tank.x) > 10) {
-        tank.pX = targetEscX;
-        tank.pMove = true;
-      }
-    }
-
-    tank.firstFrame = false;
+    tank.pRotace = Math.max(1, Math.min(179, Math.round(sol.rot + rotErr)));
+    tank.pPower = Math.max(minPow, Math.min(maxPow, Math.round(sol.pow + powErr)));
+    tank.aiLastTargetX = target.x;
+    tank.aiLastTargetY = target.y;
+    tank.aiLastSelfX = tank.x;
+    tank.aiLastWind = curWind;
+    tank._aiPhase = 'aim';
   }
 
-  tank._aiTurnFrames = (tank._aiTurnFrames || 0) + 1;
-  if (aiPrepareShot(tank, game) || tank._aiTurnFrames >= 75) {
-    tank.power = Math.max(0, Math.min(getMaxPower(tank.data.energy), tank.power));
+  // Phase 3: Smooth integer turret/power adjustment -> fire
+  if (aiPrepareShot(tank, game) || tank._aiTurnFrames >= 105) {
+    tank.rotace = Math.max(0, Math.min(180, Math.round(tank.rotace)));
+    tank.power = Math.max(0, Math.min(getMaxPower(tank.data.energy), Math.round(tank.power)));
     game.sound.stop(SOUNDS.TURRET_MOVE);
     tank.lastWind = game.terrain.vitr;
     tank.firstFrame = true;
     tank._aiTurnFrames = 0;
+    tank._aiPhase = null;
     game.fireCurrentTank();
   }
 }

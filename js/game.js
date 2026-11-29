@@ -742,6 +742,10 @@ export class TankGame {
     if (!t || !t.playing) return;
     if (!fromRemote && this.mode === 'online' && t.type === 'tank' && t.tankNumber !== this.mySlot) return;
 
+    // Enforce identical integer aim & power grid for all players (human and AI)
+    t.rotace = Math.max(0, Math.min(180, Math.round(t.rotace)));
+    t.power = Math.max(0, Math.min(getMaxPower(t.data.energy), Math.round(t.power)));
+
     const gunIdx = t.data.cur_gun;
     const spec = getWeaponSpec(gunIdx);
 
@@ -1648,16 +1652,20 @@ export class TankGame {
     }
 
     // Optional Turn Timer countdown
+    // Turn timer countdown (applies identically to both human players and AI bots)
     if (
       this.turnTimerSec > 0 &&
       this.activeTank &&
-      this.activeTank.type === 'tank' &&
       (this.activeTank.playing || (this.airStrike && !this.airStrike.launched) || (this.teleport && !this.teleport.picked))
     ) {
       if (this.turnTicksLeft > 0) {
         this.turnTicksLeft--;
       }
-      if (this.turnTicksLeft <= 0 && (this.canLocalControl() || this.canLocalControlSpecialOverlay())) {
+      const canEnforceTimer =
+        this.canLocalControl() ||
+        this.canLocalControlSpecialOverlay() ||
+        (this.activeTank.type === 'ai' && (this.mode === 'local' || this.isHost));
+      if (this.turnTicksLeft <= 0 && canEnforceTimer) {
         if (this.airStrike && !this.airStrike.launched) {
           this.launchAirStrike(this.airStrike.cursorX, this.airStrike.uhel);
         } else if (this.teleport && !this.teleport.picked) {
