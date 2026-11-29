@@ -124,7 +124,7 @@ export class Terrain {
     } else {
       this.vitrchange = 6;
       this.vitr = rng.random(20) * rn;
-      baseLandY = 615;
+      baseLandY = 535;
       rand = rng.random(400) / 10 + 1;
       rand2 = (rng.random(15) + 1) / 10;
     }
@@ -159,8 +159,13 @@ export class Terrain {
       } else if (this.krajina === 2) {
         y = y + (((Math.sin((Math.PI / 180) * i) * Math.cos((Math.PI / st.n4) * i)) * (st.ran - i)) / 4) / 2;
       } else {
-        y = y + (Math.sin((Math.PI / 180) * i * st.rand2) * st.rand) / 2;
+        const amp = 10 + st.rand * 0.55;
+        y = y
+          + Math.sin((Math.PI / 180) * i * st.rand2) * amp * 0.72
+          + Math.cos((Math.PI / 180) * i * (st.rand2 * 0.55 + 0.35)) * amp * 0.28;
       }
+      // Keep generated surface comfortably above bottom HUD & below sky ceiling (topY in 115..330)
+      y = Math.max(365, Math.min(580, y));
       this.cols[i] = { x: i, y, height, color: pal.ground, scorch: 0 };
     }
     st.i = end;
@@ -433,13 +438,13 @@ export class Terrain {
         pal.mtnMid, 0.48, 0
       );
     } else {
-      // Layered flat-topped desert mesas & rolling dunes
+      // Layered flat-topped desert mesas & rolling dunes framed above foreground sand
       drawMountainRange(
-        [[-340, 310], [-140, 215], [20, 265], [140, 205], [240, 205], [310, 262], [450, 198], [530, 198], [620, 262], [860, 220]],
+        [[-340, 290], [-140, 198], [20, 246], [140, 186], [240, 186], [310, 244], [450, 180], [530, 180], [620, 244], [860, 202]],
         pal.mtnFar, 0.56, 0
       );
       drawMountainRange(
-        [[-320, 325], [-60, 252], [115, 282], [285, 242], [440, 280], [600, 246], [880, 268]],
+        [[-320, 308], [-60, 236], [115, 266], [285, 226], [440, 264], [600, 230], [880, 252]],
         pal.mtnMid, 0.45, 0
       );
     }
@@ -466,9 +471,10 @@ export class Terrain {
     ctx.save();
 
     // 1. Seamless out-of-bounds visual terrain skirts (left of x=0, right of x=550) so fullscreen has zero black bars!
-    const drawSkirt = (x0, x1, yStart, yEnd) => {
+    const drawSkirt = (x0, x1, yStart, yEnd, subOffStart = 20, subOffEnd = 20) => {
       const midX = (x0 + x1) * 0.5;
-      const midY = (yStart + yEnd) * 0.5 - 6;
+      const midY = (yStart + yEnd) * 0.5 - 3;
+      const midSubY = (yStart + subOffStart + yEnd + subOffEnd) * 0.5 - 3;
       ctx.save();
       // Main body matching active terrain tone
       ctx.beginPath();
@@ -485,8 +491,8 @@ export class Terrain {
       ctx.clip();
       ctx.beginPath();
       ctx.moveTo(x0, bottom);
-      ctx.lineTo(x0, yStart + 20);
-      ctx.quadraticCurveTo(midX, midY + 20, x1, yEnd + 20);
+      ctx.lineTo(x0, yStart + subOffStart);
+      ctx.quadraticCurveTo(midX, midSubY, x1, yEnd + subOffEnd);
       ctx.lineTo(x1, bottom);
       ctx.closePath();
       ctx.fillStyle = pal.groundSub;
@@ -510,11 +516,12 @@ export class Terrain {
       ctx.restore();
     };
 
+    const rightSubWave = 20 + Math.sin((STAGE_W - 1) * 0.025) * 4;
     if (left < 0) {
-      drawSkirt(left, 0.5, Math.min(STAGE_H - 18, leftEdgeY + 22), leftEdgeY);
+      drawSkirt(left, 0.5, Math.min(STAGE_H + 8, leftEdgeY + 6), leftEdgeY, 20, 20);
     }
     if (right > STAGE_W) {
-      drawSkirt(STAGE_W - 0.5, right, rightEdgeY, Math.min(STAGE_H - 18, rightEdgeY + 22));
+      drawSkirt(STAGE_W - 0.5, right, rightEdgeY, Math.min(STAGE_H + 8, rightEdgeY + 6), rightSubWave, 20);
     }
 
     // 2. Main active 550px terrain body (clean flat Paper-Cut polygon)
@@ -541,7 +548,7 @@ export class Terrain {
       if (i === 0) ctx.lineTo(-0.5, ty + 20 + wave);
       else ctx.lineTo(i, ty + 20 + wave);
     }
-    ctx.lineTo(STAGE_W + 0.5, colTop(STAGE_W - 1) + 20);
+    ctx.lineTo(STAGE_W + 0.5, colTop(STAGE_W - 1) + rightSubWave);
     ctx.lineTo(STAGE_W + 0.5, bottom);
     ctx.closePath();
     ctx.fillStyle = pal.groundSub;

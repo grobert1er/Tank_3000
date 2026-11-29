@@ -69,31 +69,40 @@ export class Projectile {
     this.smer = null; // 'left' | 'right'
   }
 
-  _ensureRibbon(game, firstX = null, firstY = null) {
+  _ensureRibbon(game) {
     if (this.trailRibbon || !game.vfx) return this.trailRibbon;
     const isNuke = this.spec.f6w >= 150;
     const isHeavy = this.spec.f6w >= 85;
-    const isWarm = this.spec.kind === 'death' || this.spec.kind === 'funky' || this.spec.spriteId === 49;
+    const kind = this.spec.kind || 'missile';
+    let col = '#f4f6ea';
+    let emberCol = '#f6a37f';
+    if (kind === 'death' || this.spec.spriteId === 49) {
+      col = '#ffe4d6';
+      emberCol = '#ef4444';
+    } else if (kind === 'funky' || this.spec.spriteId === 53) {
+      col = '#fef3c7';
+      emberCol = '#f97316';
+    } else if (kind === 'mirv') {
+      col = '#e0f2fe';
+      emberCol = '#38bdf8';
+    } else if (this.isRoller && this.uphill) {
+      col = '#e0f2fe';
+      emberCol = '#c6dc5c';
+    } else if (isNuke) {
+      col = '#fef9c3';
+      emberCol = '#f59e0b';
+    } else if (isHeavy) {
+      col = '#fef9c3';
+      emberCol = '#ef6a3a';
+    }
     this.trailRibbon = game.vfx.createTrailRibbon({
       isNuke,
       isHeavy,
-      col: isWarm ? '#ffedd5' : '#f4f6ea',
-      emberCol: isNuke ? '#ef6a3a' : '#f6a37f',
+      col,
+      emberCol,
     });
-    // Monotonic anchor strictly behind the first tail point (never folds backwards on low-power shots!)
-    if (firstX !== null && firstY !== null) {
-      const dx = firstX - this.x0;
-      const dy = firstY - this.y0;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 1) {
-        const back = Math.min(dist * 0.65, 5);
-        game.vfx.pushTrailPoint(this.trailRibbon, this.x0 + (dx / dist) * (dist - back), this.y0 + (dy / dist) * (dist - back), false);
-      } else {
-        game.vfx.pushTrailPoint(this.trailRibbon, this.x0, this.y0, false);
-      }
-    } else {
-      game.vfx.pushTrailPoint(this.trailRibbon, this.x0, this.y0, false);
-    }
+    // Anchor strictly at exact muzzle launch origin (this.x0, this.y0)
+    game.vfx.pushTrailPoint(this.trailRibbon, this.x0, this.y0, false);
     return this.trailRibbon;
   }
 
@@ -315,11 +324,13 @@ export class Projectile {
       this.angleRad = Math.atan2(dy, dx);
     }
     if (this.t > 0) {
-      // Emit contrail from the thruster tail behind the warhead
-      const tailOff = this.spec.f6w >= 150 ? 3.8 : this.spec.f6w >= 85 ? 3.0 : 2.2;
+      // Emit contrail from the thruster tail behind the warhead, never folding behind muzzle (x0, y0)
+      const distFromOrigin = Math.hypot(this.x - this.x0, this.y - this.y0);
+      const maxTail = this.spec.f6w >= 150 ? 4.2 : this.spec.f6w >= 85 ? 3.2 : 2.2;
+      const tailOff = Math.min(maxTail, distFromOrigin * 0.85);
       const tx = this.x - Math.cos(this.angleRad) * tailOff;
       const ty = this.y - Math.sin(this.angleRad) * tailOff;
-      const rib = this._ensureRibbon(game, tx, ty);
+      const rib = this._ensureRibbon(game);
       game.vfx?.pushTrailPoint(rib, tx, ty, true);
     }
     if (!this.noWind) {
@@ -429,57 +440,317 @@ export class Projectile {
     }
   }
 
-  // Clean Paper-Cut projectile silhouette (explosions rendered by game.vfx)
+  // Distinct silhouettes for every weapon class, size tier, and V1/V2 roller variant
   render(ctx) {
     if (this.done || this.waitingForSubs || this.exploding) return;
     ctx.save();
     ctx.translate(this.x, this.y);
 
+    // 1. Rollers (V1 downhill dark steel vs V2 uphill motorized sky-blue + lime treads)
     if (this.isRoller) {
-      const r = this.spec.f6w >= 150 ? 4.2 : this.spec.f6w >= 85 ? 3.3 : 2.5;
-      ctx.fillStyle = this.uphill ? '#6fc3e0' : '#353f27';
-      ctx.strokeStyle = '#f4f6ea';
-      ctx.lineWidth = 0.9;
+      const r = this.spec.f6w >= 150 ? 4.8 : this.spec.f6w >= 85 ? 3.7 : 2.6;
+      const cy = -r * 0.45;
+      const spin = (this.x * 0.28 + this.t * 4) % (Math.PI * 2);
+
+      if (this.uphill) {
+        // V2 Uphill climber: sky-blue motorized gear sphere with rotating lime traction lugs
+        ctx.save();
+        ctx.translate(0, cy);
+        ctx.rotate(spin);
+        ctx.fillStyle = '#c6dc5c';
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * (r + 0.45), Math.sin(a) * (r + 0.45), Math.max(0.75, r * 0.24), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Inner directional chevron bar
+        ctx.strokeStyle = '#f4f6ea';
+        ctx.lineWidth = Math.max(0.9, r * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.45, 0);
+        ctx.lineTo(r * 0.45, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#c6dc5c';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // V1 Downhill roller: dark steel iron bomb with spinning orange hazard stripe
+        ctx.save();
+        ctx.translate(0, cy);
+        ctx.fillStyle = '#2a3320';
+        ctx.strokeStyle = '#f4f6ea';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.rotate(spin);
+        ctx.fillStyle = '#ef6a3a';
+        ctx.fillRect(-r * 0.65, -r * 0.22, r * 1.3, r * 0.44);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(r * 0.38, 0, Math.max(0.75, r * 0.28), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const kind = this.spec.kind || 'missile';
+    const wid = this.spec.id;
+    const sid = this.spec.spriteId;
+
+    // 2. Volcano bomb: glowing cracked magma mortar sphere
+    if (kind === 'funky') {
+      const r = 3.3;
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.42)';
       ctx.beginPath();
-      ctx.arc(0, -r * 0.4, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#292524';
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Rotating highlight dot
-      const spin = (this.x * 0.25) % (Math.PI * 2);
-      ctx.fillStyle = this.uphill ? '#e6ead4' : '#ef6a3a';
+      ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(Math.cos(spin) * r * 0.45, -r * 0.4 + Math.sin(spin) * r * 0.45, r * 0.32, 0, Math.PI * 2);
+      ctx.arc(0.6, -0.5, 1.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
 
     ctx.rotate(this.angleRad);
-    const isNuke = this.spec.f6w >= 150;
-    const isHeavy = this.spec.f6w >= 85;
-    const len = isNuke ? 7.5 : isHeavy ? 5.8 : 4.4;
-    const rad = isNuke ? 2.6 : isHeavy ? 2.0 : 1.45;
 
-    // Warm thruster glow behind shell
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
+    // 3. Atom bomb (id 3): huge unmistakable black/yellow nuclear warhead with glowing aura & box fins
+    if (wid === 3 || this.spec.f6w >= 150) {
+      const len = 10.6;
+      const rad = 3.2;
+      // Pulsing golden nuclear halo
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.36)';
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      // Thruster blast
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(-len * 0.56, 0, rad * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      // Swept heavy tail fins
+      ctx.fillStyle = '#1d2414';
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.25, -rad * 0.85);
+      ctx.lineTo(-len * 0.58, -rad * 1.55);
+      ctx.lineTo(-len * 0.52, 0);
+      ctx.lineTo(-len * 0.58, rad * 1.55);
+      ctx.lineTo(-len * 0.25, rad * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      // Fat warhead body
+      ctx.fillStyle = '#1d2414';
+      ctx.beginPath();
+      ctx.ellipse(0.4, 0, len * 0.48, rad, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Bold hazard-yellow bands
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-1.4, -rad * 0.92, 2.2, rad * 1.84);
+      ctx.beginPath();
+      ctx.arc(len * 0.34, 0, rad * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 4. Hot shower (kind 'death'): blazing crimson & gold heavy cluster warhead
+    if (kind === 'death') {
+      const len = 9.4;
+      const rad = 2.7;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.42)';
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(-len * 0.52, 0, rad * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.56, 0);
+      ctx.lineTo(len * 0.1, -rad);
+      ctx.lineTo(-len * 0.45, -rad * 0.85);
+      ctx.lineTo(-len * 0.56, 0);
+      ctx.lineTo(-len * 0.45, rad * 0.85);
+      ctx.lineTo(len * 0.1, rad);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Glowing sub-pod dots
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(1.2, 0, 1.05, 0, Math.PI * 2);
+      ctx.arc(-1.4, -0.9, 0.75, 0, Math.PI * 2);
+      ctx.arc(-1.4, 0.9, 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 5. Shower (kind 'mirv'): sleek sky-blue & lime 5-pod cluster canister
+    if (kind === 'mirv') {
+      const len = 7.8;
+      const rad = 2.15;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 1.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.58, 0);
+      ctx.lineTo(-len * 0.45, -rad);
+      ctx.lineTo(-len * 0.55, 0);
+      ctx.lineTo(-len * 0.45, rad);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c6dc5c';
+      ctx.fillRect(-1.4, -rad * 0.7, 2.0, rad * 1.4);
+      ctx.fillStyle = '#f4f6ea';
+      ctx.beginPath();
+      ctx.arc(len * 0.36, 0, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 6. Small atom bomb (id 2) or Hot shower sub-nuke (spriteId 49)
+    if (wid === 2 || sid === 49) {
+      const isHotSub = sid === 49;
+      const len = isHotSub ? 6.4 : 8.0;
+      const rad = isHotSub ? 2.1 : 2.4;
+      ctx.fillStyle = isHotSub ? 'rgba(239, 68, 68, 0.4)' : 'rgba(250, 204, 21, 0.32)';
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 1.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(-len * 0.52, 0, rad * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isHotSub ? '#b91c1c' : '#2a3320';
+      ctx.beginPath();
+      ctx.ellipse(0.3, 0, len * 0.48, rad, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-0.8, -rad * 0.85, 1.7, rad * 1.7);
+      ctx.beginPath();
+      ctx.arc(len * 0.35, 0, rad * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 7. Air strike aerial bomb (spriteId 51)
+    if (sid === 51) {
+      const len = 7.4;
+      const rad = 2.0;
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.3, -rad * 1.35);
+      ctx.lineTo(-len * 0.55, -rad * 1.35);
+      ctx.lineTo(-len * 0.55, rad * 1.35);
+      ctx.lineTo(-len * 0.3, rad * 1.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(0.5, 0, len * 0.45, rad, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(len * 0.36, 0, rad * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 8. Medium Missile (id 1): crisp cream/olive finned rocket with bold orange warhead
+    if (wid === 1) {
+      const len = 7.2;
+      const rad = 1.85;
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+      ctx.beginPath();
+      ctx.arc(-len * 0.54, 0, rad * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      // Twin swept tail fins
+      ctx.fillStyle = '#1d2414';
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.15, -rad * 0.8);
+      ctx.lineTo(-len * 0.52, -rad * 1.55);
+      ctx.lineTo(-len * 0.45, 0);
+      ctx.lineTo(-len * 0.52, rad * 1.55);
+      ctx.lineTo(-len * 0.15, rad * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      // Cream-olive fuselage
+      ctx.fillStyle = '#f4f6ea';
+      ctx.strokeStyle = '#1d2414';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.58, 0);
+      ctx.lineTo(len * 0.12, -rad);
+      ctx.lineTo(-len * 0.46, -rad * 0.85);
+      ctx.lineTo(-len * 0.46, rad * 0.85);
+      ctx.lineTo(len * 0.12, rad);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Bold orange nose cone
+      ctx.fillStyle = '#ef6a3a';
+      ctx.beginPath();
+      ctx.moveTo(len * 0.62, 0);
+      ctx.lineTo(len * 0.14, -rad * 0.95);
+      ctx.lineTo(len * 0.14, rad * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 9. Small missile (id 0) & Volcano/Shower sub-rockets (spriteId 53)
+    const isSubSpark = sid === 53;
+    const len = isSubSpark ? 5.4 : 5.0;
+    const rad = isSubSpark ? 1.55 : 1.3;
+    ctx.fillStyle = isSubSpark ? 'rgba(250, 204, 21, 0.85)' : 'rgba(249, 115, 22, 0.72)';
     ctx.beginPath();
-    ctx.arc(-len * 0.55, 0, rad * 1.15, 0, Math.PI * 2);
+    ctx.arc(-len * 0.52, 0, rad * 1.0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Crisp Paper-Cut warhead body
-    ctx.fillStyle = isNuke ? '#2a3320' : this.spec.kind === 'funky' || this.spec.kind === 'death' ? '#f0675a' : '#1d2414';
+    ctx.fillStyle = isSubSpark ? '#ea580c' : '#1d2414';
     ctx.beginPath();
-    ctx.moveTo(len * 0.65, 0);
+    ctx.moveTo(len * 0.62, 0);
     ctx.lineTo(-len * 0.45, -rad);
     ctx.lineTo(-len * 0.55, 0);
     ctx.lineTo(-len * 0.45, rad);
     ctx.closePath();
     ctx.fill();
-
-    // Accent nose tip
-    ctx.fillStyle = isNuke ? '#facc15' : '#ef6a3a';
+    ctx.fillStyle = isSubSpark ? '#fde047' : '#ef6a3a';
     ctx.beginPath();
-    ctx.arc(len * 0.42, 0, rad * 0.55, 0, Math.PI * 2);
+    ctx.arc(len * 0.4, 0, rad * 0.55, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

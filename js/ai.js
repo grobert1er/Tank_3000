@@ -106,8 +106,9 @@ function simulateTrajectory(tank, target, game, rotace, power, opts = {}) {
   const terrain = game.terrain;
   const tanks = game.tanks;
   const vitr = terrain.vitr;
-  const x0 = tank.x;
-  const y0 = tank.y - 1;
+  const muzzle = tank.getMuzzlePos ? tank.getMuzzlePos(rotace) : { x: tank.x, y: tank.y - 1 };
+  const x0 = muzzle.x;
+  const y0 = muzzle.y;
   const parentRot = rotace - 90;
   const uhel = -parentRot + 90;
   let vox = Math.cos((Math.PI / 180) * uhel) * power;
@@ -547,10 +548,14 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
     };
   }
 
-  // If target is nearly dead (<= 15 HP, no shield) and we have a clean shot, save heavy ammo
-  if (!target.shActive && target.data.energy <= 15 && baseSol.sim.hitTarget) {
-    const gun = guns[1] > 0 && distToTarget > 20 ? 1 : 0;
-    return { action: 'fire', gun, sol: baseSol };
+  // Don't waste heavy ordnance on a low-HP unshielded target when basic ammo finishes them cleanly
+  if (!target.shActive && baseSol.sim.hitTarget) {
+    if (target.data.energy <= 22) {
+      return { action: 'fire', gun: 0, sol: baseSol };
+    }
+    if (target.data.energy <= 65 && guns[1] > 0 && (!prof.selfSafeCheck || baseSol.sim.selfDist >= 22)) {
+      return { action: 'fire', gun: 1, sol: baseSol };
+    }
   }
 
   if (wantSpecial) {
@@ -606,7 +611,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
     for (const b of blastOrder) {
       if (guns[b.id] <= 0) continue;
       if (prof.selfSafeCheck && baseSol.sim.selfDist < b.safe) continue;
-      if (b.preferHeavy && !target.shActive && target.data.energy < 45 && nearbyEnemies < 2) {
+      if (b.preferHeavy && !target.shActive && target.data.energy < 60 && nearbyEnemies < 2) {
         continue;
       }
       const sol =
@@ -632,6 +637,7 @@ export function aiBuyInShop(slot, game) {
   if (!pd || pd.type !== 'ai') return;
   const prof = getProfile(pd.dif);
   const rng = game.aiRng || game.rng;
+  const tier = prof.shopMaxTier || 3;
 
   const startingCash = pd.score;
   const minReserve = Math.round(startingCash * (1 - prof.shopSpendRatio));
@@ -645,28 +651,44 @@ export function aiBuyInShop(slot, game) {
   };
 
   let purchases = 0;
-  const maxPurchases = 10;
+  const maxPurchases = 8;
 
-  // 1. Essentials: Parachutes, Repair kits, Fuel
-  if (pd.specials[0] < 2 && pd.score >= SPECIALS[0].price && purchases < maxPurchases) {
+  // 1. Core bread-and-butter ammo first: ensure at least one pack of Missiles if running low
+  if (pd.guns[1] <= 2 && pd.score >= WEAPONS[1].price && purchases < maxPurchases) {
+    if (tryBuy('weapon', 1)) purchases++;
+  }
+
+  // 2. Survivability essentials (strictly capped — never hoard consumables)
+  const paraTarget = tier >= 4 ? 2 : 1;
+  if (pd.specials[0] < paraTarget && pd.score >= SPECIALS[0].price && purchases < maxPurchases) {
     if (tryBuy('special', 0)) purchases++;
   }
-  if (pd.specials[1] < (prof.shopMaxTier >= 4 ? 4 : 2) && pd.score >= SPECIALS[1].price && purchases < maxPurchases) {
+  const repairTarget = tier >= 4 ? 3 : 2;
+  if (pd.specials[1] < repairTarget && pd.score >= SPECIALS[1].price && purchases < maxPurchases) {
     if (tryBuy('special', 1)) purchases++;
   }
   if (pd.specials[2] < 80 && pd.score >= SPECIALS[2].price && purchases < maxPurchases) {
     if (tryBuy('special', 2)) purchases++;
   }
 
-  // 2. Shields (if low on total shields)
+  // Helper counts for arsenal balance
+  const countMid = () => (pd.guns[2] || 0) + (pd.guns[4] || 0) + (pd.guns[5] || 0);
+  const countHeavy = () => (pd.guns[3] || 0) + (pd.guns[6] || 0) + (pd.guns[13] || 0);
+  const countRollers = () =>
+    (pd.guns[7] || 0) + (pd.guns[8] || 0) + (pd.guns[9] || 0) +
+    (pd.guns[10] || 0) + (pd.guns[11] || 0) + (pd.guns[12] || 0);
+
+  // 3. Shields (buy 1 when below target, keeping enough budget for rockets first)
+  const shieldTarget = tier >= 4 ? 2 : 1;
   const totalShields = pd.specials[3] + pd.specials[4] + pd.specials[5] + pd.specials[6];
-  if (totalShields < 2 && purchases < maxPurchases) {
+  if (totalShields < shieldTarget && purchases < maxPurchases) {
+    const ammoReserve = (countMid() + countHeavy() < 2) ? 5500 : 0;
     const shieldPref =
-      prof.shopMaxTier >= 5 ? [6, 5, 4, 3] :
-      prof.shopMaxTier >= 4 ? [5, 4, 6, 3] :
-      prof.shopMaxTier >= 3 ? [4, 3, 5] : [3];
+      tier >= 5 ? [6, 5, 4, 3] :
+      tier >= 4 ? [5, 4, 3] :
+      tier >= 3 ? [4, 3] : [3];
     for (const sIdx of shieldPref) {
-      if (pd.score >= SPECIALS[sIdx].price) {
+      if (pd.score >= SPECIALS[sIdx].price + ammoReserve) {
         if (tryBuy('special', sIdx)) {
           purchases++;
           break;
@@ -675,53 +697,125 @@ export function aiBuyInShop(slot, game) {
     }
   }
 
-  // 3. Permanent Tank Upgrades (capped at MAX_UPGRADE_LEVEL = 5)
-  if (prof.shopMaxTier >= 3 && purchases < maxPurchases) {
-    if (pd.specials[9] < MAX_UPGRADE_LEVEL && pd.score >= SPECIALS[9].price && rng.nextFloat() < 0.65) {
-      if (tryBuy('special', 9)) purchases++;
-    }
-    if (pd.specials[8] < MAX_UPGRADE_LEVEL && pd.score >= SPECIALS[8].price && rng.nextFloat() < 0.65) {
-      if (tryBuy('special', 8)) purchases++;
-    }
-    if (prof.useTeleport && pd.specials[7] < 1 && pd.score >= SPECIALS[7].price + 4000) {
-      if (tryBuy('special', 7)) purchases++;
-    }
-    if (pd.specials[11] < 2 && pd.score >= SPECIALS[11].price && rng.nextFloat() < 0.3) {
-      if (tryBuy('special', 11)) purchases++;
+  // 4. Role-based, stock-capped, diverse weapon buying (priority BEFORE luxury upgrades!)
+  const roleCatalog = [
+    // Mid-tier reliable AoE & clusters
+    { id: 2, role: 'mid',    minTier: 2, cap: tier >= 4 ? 3 : 2, weight: 48 }, // Small atom bomb
+    { id: 5, role: 'mid',    minTier: 3, cap: 2,                 weight: 44 }, // Shower
+    { id: 4, role: 'mid',    minTier: 1, cap: 2,                 weight: 38 }, // Volcano bomb
+    // Heavy finishers (Normal+ gets Atom bomb; Hard+ adds Air strike; Very Hard adds Hot shower)
+    { id: 3,  role: 'heavy', minTier: 3, cap: tier >= 4 ? 2 : 1, weight: tier >= 4 ? 68 : 52 }, // Atom bomb
+    { id: 13, role: 'heavy', minTier: 4, cap: tier >= 5 ? 2 : 1, weight: 62 }, // Air strike
+    { id: 6,  role: 'heavy', minTier: 5, cap: 2,                 weight: 70 }, // Hot shower
+    // Tactical rollers (ONLY eligible if prof.useRollers is true!)
+    { id: 7,  role: 'roller', minTier: 2, maxTier: 2, cap: 2, weight: 24 }, // Small ball (Easy only)
+    { id: 8,  role: 'roller', minTier: 3, maxTier: 3, cap: 2, weight: 24 }, // Ball (Normal)
+    { id: 11, role: 'roller', minTier: 3,             cap: 2, weight: 30 }, // Ball V2 (uphill)
+    { id: 12, role: 'roller', minTier: 4,             cap: 2, weight: 34 }, // Large ball V2 (uphill)
+    { id: 9,  role: 'roller', minTier: 4,             cap: 1, weight: 26 }, // Large ball
+  ];
+
+  const midCapTotal = tier <= 1 ? 3 : tier === 2 ? 4 : tier === 3 ? 5 : 6;
+  const heavyCapTotal = tier <= 2 ? 0 : tier === 3 ? 1 : tier === 4 ? 3 : 4;
+  const rollerCapTotal = prof.useRollers ? (tier >= 4 ? 3 : 2) : 0;
+
+  // Buy at most 1 survivability upgrade before remaining weapons ONLY when already holding a heavy weapon (on tier 4+) or healthy mid stock (on tier 3)
+  const canPreUpgrade = tier === 3
+    ? (countMid() >= 3)
+    : (tier >= 4 && (countHeavy() >= 1 || pd.score >= WEAPONS[3].price + 5000));
+  if (canPreUpgrade && purchases < maxPurchases) {
+    const armLv = pd.specials[9] || 0;
+    const engLv = pd.specials[8] || 0;
+    const order = armLv <= engLv ? [9, 8] : [8, 9];
+    for (const uIdx of order) {
+      if ((pd.specials[uIdx] || 0) >= MAX_UPGRADE_LEVEL) continue;
+      if (pd.score < SPECIALS[uIdx].price + 2000) continue;
+      if (pd.score - SPECIALS[uIdx].price < minReserve && tier < 4) continue;
+      if (tryBuy('special', uIdx)) {
+        purchases++;
+        break;
+      }
     }
   }
 
-  // 4. Buy Weapons with remaining budget
-  const weaponPools = {
-    1: [1, 7, 4],
-    2: [1, 4, 7, 8, 2],
-    3: [2, 4, 5, 8, 11, 1],
-    4: [3, 2, 5, 13, 4, 9, 12, 8, 1],
-    5: [3, 6, 13, 2, 5, 9, 12, 4, 1],
-  };
-  const pool = weaponPools[prof.shopMaxTier] || weaponPools[3];
-
+  let savingForHeavy = false;
   let safety = 0;
-  while (purchases < maxPurchases && pd.score >= 2000 && safety++ < 25) {
+  while (purchases < maxPurchases && pd.score >= 2000 && safety++ < 20) {
     if (pd.score <= minReserve) break;
-    const affordable = pool.filter((wid) => {
-      const w = WEAPONS[wid];
-      if (!w || w.price <= 0 || pd.score < w.price) return false;
-      if (w.price >= 13000 && pd.guns[wid] >= 4) return false;
-      if (wid === 4 && pd.guns[4] >= 10) return false;
-      return true;
-    });
-    if (!affordable.length) break;
 
-    const pickIdx =
-      prof.shopMaxTier >= 4 && rng.nextFloat() < 0.65
-        ? rng.random(Math.min(3, affordable.length))
-        : rng.random(affordable.length);
-    const wid = affordable[pickIdx];
-    if (tryBuy('weapon', wid)) {
+    const midOwned = countMid();
+    const heavyOwned = countHeavy();
+    const rollerOwned = countRollers();
+
+    // Smart saving: Hard/Very Hard saves mid-sized leftover cash for next round's Heavy ordnance
+    // once they already hold a healthy tactical loadout.
+    if (
+      tier >= 4 &&
+      heavyOwned === 0 &&
+      midOwned >= 3 &&
+      pd.guns[1] >= 3 &&
+      pd.score >= 6500 &&
+      pd.score < WEAPONS[3].price
+    ) {
+      savingForHeavy = true;
+      break;
+    }
+
+    let bestWid = -1;
+    let bestScore = -Infinity;
+
+    for (const entry of roleCatalog) {
+      if (tier < entry.minTier) continue;
+      if (entry.maxTier !== undefined && tier > entry.maxTier) continue;
+      if (entry.role === 'roller' && !prof.useRollers) continue;
+
+      const w = WEAPONS[entry.id];
+      if (!w || w.price <= 0 || pd.score < w.price) continue;
+
+      const owned = pd.guns[entry.id] || 0;
+      if (owned >= entry.cap) continue;
+      if (entry.role === 'mid' && midOwned >= midCapTotal) continue;
+      if (entry.role === 'heavy' && heavyOwned >= heavyCapTotal) continue;
+      if (entry.role === 'roller' && rollerOwned >= rollerCapTotal) continue;
+
+      // Diversity-first score: strongly prefer filling empty weapon slots over stacking duplicates
+      let sc = entry.weight;
+      if (owned === 0) sc += 28;
+      else sc -= owned * 18;
+      // Prefer uphill V2 rollers slightly on mountainous terrain (krajina === 1)
+      if (entry.role === 'roller' && w.uphill && game.terrain?.krajina === 1) sc += 8;
+      sc += rng.nextFloat() * 14;
+
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestWid = entry.id;
+      }
+    }
+
+    if (bestWid < 0) break;
+    if (tryBuy('weapon', bestWid)) {
       purchases++;
     } else {
       break;
+    }
+  }
+
+  // 5. Spend surplus cash on remaining upgrades or Teleport once weapons are stocked (never raid heavy-weapon savings!)
+  if (!savingForHeavy && tier >= 3 && purchases < maxPurchases) {
+    const armLv = pd.specials[9] || 0;
+    const engLv = pd.specials[8] || 0;
+    const order = armLv <= engLv ? [9, 8] : [8, 9];
+    for (const uIdx of order) {
+      if ((pd.specials[uIdx] || 0) >= MAX_UPGRADE_LEVEL) continue;
+      if (pd.score < SPECIALS[uIdx].price) continue;
+      if (pd.score - SPECIALS[uIdx].price < minReserve && tier < 4) continue;
+      if (tryBuy('special', uIdx)) {
+        purchases++;
+        break;
+      }
+    }
+    if (prof.useTeleport && pd.specials[7] < 1 && pd.score >= SPECIALS[7].price + 4000 && purchases < maxPurchases) {
+      if (tryBuy('special', 7)) purchases++;
     }
   }
 }

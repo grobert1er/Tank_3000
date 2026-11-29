@@ -298,6 +298,15 @@ export class Tank {
     return pRight >= colLeft && pLeft <= colRight && pBot >= colTop && pTop <= colBot;
   }
 
+  getMuzzlePos(rotace = this.rotace) {
+    const rad = (rotace * Math.PI) / 180;
+    const barrelLen = 11.2;
+    return {
+      x: this.x - Math.cos(rad) * barrelLen,
+      y: this.y - 3.6 - Math.sin(rad) * barrelLen,
+    };
+  }
+
   hitTestTank(other) {
     return (
       Math.abs(this.x - other.x) < TANK_WIDTH &&
@@ -305,14 +314,9 @@ export class Tank {
     );
   }
 
-  hitTestProjectile(px, py, halfW = 1.15, halfH = 1.15, includeShield = true) {
+  // Hitbox stays identical whether or not a shield is active
+  hitTestProjectile(px, py, halfW = 1.15, halfH = 1.15) {
     if (!this.data.live && !this.dying) return false;
-    if (includeShield && this.shActive) {
-      return (
-        Math.abs(px - this.x) <= SHIELD_RADIUS + halfW &&
-        Math.abs(py - this.y) <= SHIELD_RADIUS + halfH
-      );
-    }
     return (
       Math.abs(px - this.x) <= TANK_HALF_W + halfW &&
       Math.abs(py - this.y) <= TANK_HALF_H + halfH
@@ -321,17 +325,10 @@ export class Tank {
 
   hitTestExplosion(ex, ey, halfW, halfH) {
     if (!this.data.live || this.data.energy <= 0) return false;
-    const hitBody =
+    return (
       Math.abs(ex - this.x) <= halfW + TANK_HALF_W &&
-      Math.abs(ey - this.y) <= halfH + TANK_HALF_H;
-    if (hitBody) return true;
-    if (this.shActive) {
-      return (
-        Math.abs(ex - this.x) <= halfW + SHIELD_RADIUS &&
-        Math.abs(ey - this.y) <= halfH + SHIELD_RADIUS
-      );
-    }
-    return false;
+      Math.abs(ey - this.y) <= halfH + TANK_HALF_H
+    );
   }
 
   // Ground/falling physics with unified pixel-based fall damage: (dropPx - 18) * 1.5
@@ -670,30 +667,32 @@ export class Tank {
       ctx.fill();
     }
 
-    // 5. Shield bubble (flat, light rim + highlight arc)
+    // 5. Snug shield bubble (tightly hugs hull to reflect unchanged hitbox)
     if (this.shActive) {
       const sc = SHIELD_COLORS[this.shieldTier] || SHIELD_COLORS[1];
       const pct = Math.max(0.15, Math.min(1, this.shieldEnergy / (this.shieldMax || 1)));
+      const rx = SHIELD_RADIUS;
+      const ry = SHIELD_RADIUS * 0.72;
       ctx.save();
-      ctx.globalAlpha = 0.35 + pct * 0.65;
+      ctx.globalAlpha = 0.4 + pct * 0.6;
       ctx.fillStyle = sc.fill;
       ctx.strokeStyle = sc.stroke;
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.15;
       ctx.beginPath();
-      ctx.arc(0, -1, SHIELD_RADIUS, 0, Math.PI * 2);
+      ctx.ellipse(0, -1.2, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.3;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, -1, SHIELD_RADIUS - 3, Math.PI * 1.15, Math.PI * 1.45);
+      ctx.ellipse(0, -1.2, rx - 2.2, ry - 1.8, 0, Math.PI * 1.14, Math.PI * 1.46);
       ctx.stroke();
       ctx.restore();
     }
 
     // 6. Overhead label: dark olive pill with colour dot, name and HP bar (shield bar above when active)
-    const topY = this.shActive ? -(SHIELD_RADIUS + 3) : -9;
+    const topY = this.shActive ? -12.5 : -9;
     const hpPct = Math.max(0, Math.min(1, this.data.energy / (this.data.max_energy || 100)));
     const hpCol = hpPct > 0.25 ? '#c6dc5c' : '#f0675a';
     const label = this.data.name;

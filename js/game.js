@@ -791,11 +791,12 @@ export class TankGame {
     t.barrelPlaying = true;
     this.sound.play(SOUNDS.MEDIUM_EXPLODE, { volume: 0.35, minIntervalMs: 40 });
 
+    const muzzle = t.getMuzzlePos();
     const proj = new Projectile({
       spec,
       owner: t,
-      x: t.x,
-      y: t.y - 1,
+      x: muzzle.x,
+      y: muzzle.y,
       parentRot: t.rotace - 90,
       vo: t.power,
     });
@@ -1823,7 +1824,7 @@ export class TankGame {
     if (!this.canLocalControl() || !this.activeTank) return false;
     const t = this.activeTank;
     const dx = sx - t.x;
-    const dy = sy - (t.y - 2);
+    const dy = sy - (t.y - 3.6);
     return dx * dx + dy * dy <= 38 * 38;
   }
 
@@ -1831,7 +1832,7 @@ export class TankGame {
     if (!this.canLocalControl() || !this.activeTank) return;
     const t = this.activeTank;
     const dx = sx - t.x;
-    const dy = sy - (t.y - 1.6);
+    const dy = sy - (t.y - 3.6);
     if (dx * dx + dy * dy < 9) return; // dead-center grace zone
     let deg;
     if (dy >= 0) {
@@ -2052,7 +2053,7 @@ export class TankGame {
   // Clean Paper-Cut semicircular protractor & dashed aim guide when hovering/dragging tank angle
   _renderTankAimDial(ctx, t, isDragging) {
     const px = t.x;
-    const py = t.y - 1.6;
+    const py = t.y - 3.6;
     const r = isDragging ? 29 : 23;
     // rotace=0 -> left (Math.PI), rotace=90 -> up (1.5*Math.PI / -Math.PI/2), rotace=180 -> right (2*Math.PI)
     const dirRad = Math.PI + (t.rotace * Math.PI) / 180;

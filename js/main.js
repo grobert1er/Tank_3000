@@ -225,8 +225,11 @@ async function boot() {
   const dialArc = document.getElementById('dial-arc');
   const dialNeedle = document.getElementById('dial-needle');
   const powerRing = document.getElementById('power-ring');
+  const powerTrack = document.getElementById('power-track');
   const powArc = document.getElementById('pow-arc');
   const powLock = document.getElementById('pow-lock');
+  const powThumb = document.getElementById('pow-thumb');
+  const powerStepBtns = Array.from(powerRing.querySelectorAll('[data-pwr-step]'));
   const shopRoundNum = document.getElementById('shop-round-num');
   const shopNextCap = document.getElementById('shop-next-cap');
   const shopUpgradesList = document.getElementById('shop-upgrades-list');
@@ -1136,14 +1139,33 @@ async function boot() {
     lastDrawerSig = sig;
 
     weaponDrawerGrid.innerHTML = '';
-    WEAPONS.forEach((w, idx) => {
+    const ownedWeapons = WEAPONS.filter((w, idx) => (idx === 0 ? 99 : pd.guns[idx]) > 0);
+    const cols = Math.max(1, Math.min(5, ownedWeapons.length));
+    weaponDrawerGrid.style.setProperty('--wcols', String(cols));
+
+    ownedWeapons.forEach((w) => {
+      const idx = w.id;
       const count = idx === 0 ? 99 : pd.guns[idx];
-      if (count <= 0) return;
+      let tagHtml = '';
+      if (w.kind === 'roller') {
+        tagHtml = w.uphill
+          ? '<span class="wopt-tag is-up" title="Rolls uphill">↗ V2</span>'
+          : '<span class="wopt-tag" title="Rolls downhill">↘ V1</span>';
+      } else if (w.kind === 'mirv') {
+        tagHtml = '<span class="wopt-tag is-up" title="Splits into 5">×5</span>';
+      } else if (w.kind === 'death') {
+        tagHtml = '<span class="wopt-tag is-hot" title="Splits into 7 mini-nukes">×7</span>';
+      } else if (w.kind === 'funky') {
+        tagHtml = '<span class="wopt-tag is-hot" title="Erupts 5 magma bombs">+5</span>';
+      } else if (w.kind === 'astrike') {
+        tagHtml = '<span class="wopt-tag is-hot" title="Delayed 5-bomb air strike">AIR</span>';
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'weapon-option' + (pd.cur_gun === idx ? ' is-selected' : '');
       btn.title = w.name;
-      btn.innerHTML = `${getWeaponSvg(w)}<b class="num">${idx === 0 ? '∞' : count}</b>`;
+      btn.innerHTML = `${tagHtml}${getWeaponSvg(w)}<span class="wopt-name"></span><b class="num">${idx === 0 ? '∞' : count}</b>`;
+      btn.querySelector('.wopt-name').textContent = w.name;
       btn.addEventListener('click', () => {
         game.selectWeapon(idx);
         closePopovers();
@@ -1576,18 +1598,24 @@ async function boot() {
     dialNeedle.setAttribute('x2', (84 + 20 * Math.cos(arad)).toFixed(1));
     dialNeedle.setAttribute('y2', (96 - 20 * Math.sin(arad)).toFixed(1));
 
-    // Power ring: arc = power, hatched arc = locked range above the HP-based cap
+    // Linear power gauge: fill bar, thumb marker, and hatched locked cap zone above maxPow
     const pow = Math.round(t.power);
     dockPowerVal.textContent = String(pow);
-    dockMaxpowCap.textContent = maxPow < 100 ? String(maxPow) : '';
+    dockMaxpowCap.textContent = `/ ${maxPow}`;
+    dockMaxpowCap.classList.toggle('is-capped', maxPow < 100);
     if (!draggingPowerSlider) dockPowerSlider.value = String(pow);
-    const RING = 2 * Math.PI * 54;
-    powArc.style.strokeDasharray = `${((RING * pow) / 100).toFixed(1)} ${RING.toFixed(1)}`;
+    const powPct = Math.max(0, Math.min(100, pow));
+    powArc.style.width = `${powPct}%`;
+    powThumb.style.left = `${powPct}%`;
     if (maxPow < 100) {
-      powLock.style.display = '';
-      powLock.style.strokeDasharray = `0 ${((RING * maxPow) / 100).toFixed(1)} ${((RING * (100 - maxPow)) / 100).toFixed(1)} ${RING.toFixed(1)}`;
+      powLock.hidden = false;
+      powLock.style.width = `${Math.max(0, 100 - maxPow)}%`;
     } else {
-      powLock.style.display = 'none';
+      powLock.hidden = true;
+    }
+    for (const sb of powerStepBtns) {
+      const delta = Number(sb.dataset.pwrStep || 0);
+      sb.disabled = !localCtrl || (delta < 0 ? pow <= 0 : pow >= maxPow);
     }
     btnFire.style.setProperty('--charge', String(pow / 100));
 
@@ -1715,7 +1743,7 @@ async function boot() {
     setAngleFromUi(Math.max(0, Math.min(180, Number(dockAngleSlider.value) + (ev.deltaY < 0 ? 1 : -1))));
   }, { passive: false });
 
-  // Power ring: vertical drag (up = more) or angular position on the ring; wheel nudges it
+  // Linear power gauge: click/drag directly on the horizontal track, nudge via -5/-1/+1/+5 or wheel
   function setPowerFromUi(v) {
     const t = game.activeTank;
     const cap = t ? getMaxPower(t.data.energy) : 100;
@@ -1723,28 +1751,70 @@ async function boot() {
     dockPowerSlider.value = String(val);
     game.setPower(val);
   }
-  function powerFromPointer(ev) {
-    const r = powerRing.getBoundingClientRect();
-    const a = Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY);
-    return ((a + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * 100;
+  function powerFromTrackPointer(ev) {
+    const r = powerTrack.getBoundingClientRect();
+    if (r.width <= 0) return Number(dockPowerSlider.value) || 0;
+    const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    return frac * 100;
   }
-  powerRing.addEventListener('pointerdown', (ev) => {
+  powerTrack.addEventListener('pointerdown', (ev) => {
     if (!game.canLocalControl()) return;
     sound.unlock();
     draggingPowerSlider = true;
-    powerRing.setPointerCapture(ev.pointerId);
-    setPowerFromUi(powerFromPointer(ev));
+    powerTrack.classList.add('is-dragging');
+    powerTrack.setPointerCapture(ev.pointerId);
+    setPowerFromUi(powerFromTrackPointer(ev));
   });
-  powerRing.addEventListener('pointermove', (ev) => {
-    if (draggingPowerSlider && powerRing.hasPointerCapture(ev.pointerId)) setPowerFromUi(powerFromPointer(ev));
+  powerTrack.addEventListener('pointermove', (ev) => {
+    if (draggingPowerSlider && powerTrack.hasPointerCapture(ev.pointerId)) {
+      setPowerFromUi(powerFromTrackPointer(ev));
+    }
   });
-  const endPowerDrag = () => { draggingPowerSlider = false; };
-  powerRing.addEventListener('pointerup', endPowerDrag);
-  powerRing.addEventListener('pointercancel', endPowerDrag);
+  const endPowerDrag = () => {
+    draggingPowerSlider = false;
+    powerTrack.classList.remove('is-dragging');
+  };
+  powerTrack.addEventListener('pointerup', endPowerDrag);
+  powerTrack.addEventListener('pointercancel', endPowerDrag);
+
+  // Precision -5 / -1 / +1 / +5 buttons with smooth press-and-hold repeat
+  let pwrRepeatDelay = null;
+  let pwrRepeatTick = null;
+  const stopPwrRepeat = () => {
+    clearTimeout(pwrRepeatDelay);
+    clearInterval(pwrRepeatTick);
+    pwrRepeatDelay = null;
+    pwrRepeatTick = null;
+  };
+  for (const sb of powerStepBtns) {
+    const delta = Number(sb.dataset.pwrStep || 0);
+    const applyStep = () => {
+      if (!game.canLocalControl()) return stopPwrRepeat();
+      const cur = game.activeTank ? game.activeTank.power : Number(dockPowerSlider.value);
+      setPowerFromUi(cur + delta);
+    };
+    sb.addEventListener('pointerdown', (ev) => {
+      if (sb.disabled || !game.canLocalControl()) return;
+      ev.preventDefault();
+      sound.unlock();
+      stopPwrRepeat();
+      applyStep();
+      pwrRepeatDelay = setTimeout(() => {
+        pwrRepeatTick = setInterval(applyStep, 75);
+      }, 280);
+    });
+    sb.addEventListener('pointerup', stopPwrRepeat);
+    sb.addEventListener('pointerleave', stopPwrRepeat);
+    sb.addEventListener('pointercancel', stopPwrRepeat);
+  }
+  window.addEventListener('blur', stopPwrRepeat);
+
   powerRing.addEventListener('wheel', (ev) => {
     if (!game.canLocalControl()) return;
     ev.preventDefault();
-    setPowerFromUi(Number(dockPowerSlider.value) + (ev.deltaY < 0 ? 1 : -1));
+    const step = ev.shiftKey ? 5 : 1;
+    const cur = game.activeTank ? game.activeTank.power : Number(dockPowerSlider.value);
+    setPowerFromUi(cur + (ev.deltaY < 0 ? step : -step));
   }, { passive: false });
 
   // FIRE press: squash + bounce, orange shock wave, short flash (variant 4B glow button)

@@ -101,8 +101,8 @@ export const TANK_PASY_BOTTOM = 4.1;
 export const TANK_DEATH_EXPL_W = 70.0;
 export const TANK_DEATH_EXPL_H = 40.0;
 
-// Shield bounding radius
-export const SHIELD_RADIUS = 21.4;
+// Snug shield visual radius (tank collision hitbox stays constant with or without shield)
+export const SHIELD_RADIUS = 11.5;
 
 // Sound asset IDs
 export const SOUNDS = {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tank 3000</title>
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
   <div id="viewport-root">
@@ -179,12 +179,14 @@
 
           <div class="panel wsel">
             <button id="btn-weapon-prev" class="step" type="button" title="Previous Weapon (Q)"><span data-ic="left"></span></button>
-            <button id="btn-weapon-drawer" class="big" type="button" title="Weapons (Q / E)">
+            <button id="btn-weapon-drawer" class="big" type="button" title="Open Weapon Arsenal (Q / E)">
               <span id="dock-weapon-icon" class="wicon"></span>
               <b id="dock-weapon-ammo" class="ammo num">∞</b>
-              <span id="dock-weapon-name" class="sr">Small missile</span>
             </button>
-            <div id="hud-wstats" class="wst"></div>
+            <div class="wmeta">
+              <div id="dock-weapon-name" class="wname">Small missile</div>
+              <div id="hud-wstats" class="wst"></div>
+            </div>
             <button id="btn-weapon-next" class="step" type="button" title="Next Weapon (E)"><span data-ic="right"></span></button>
           </div>
 
@@ -208,13 +210,23 @@
             <div id="dock-angle-val" class="v num">90°</div>
             <input id="dock-angle-slider" class="sr" type="range" min="0" max="180" step="1" value="90" aria-label="Cannon angle">
           </div>
-          <div id="power-ring" class="gring" title="Fire power (W / S) · drag">
-            <svg class="g" viewBox="0 0 132 132" aria-hidden="true">
-              <circle cx="66" cy="66" r="54" class="trk"/>
-              <circle id="pow-lock" cx="66" cy="66" r="54" class="lock" transform="rotate(-90 66 66)"/>
-              <circle id="pow-arc" cx="66" cy="66" r="54" class="arc" transform="rotate(-90 66 66)"/>
-            </svg>
-            <div class="v num"><span data-ic="power"></span><span id="dock-power-val">50</span><span id="dock-maxpow-cap" class="cap"></span></div>
+          <div id="power-ring" class="panel pwr" title="Fire power (W / S) · click, drag, or scroll">
+            <div class="pwr-head">
+              <span class="pwr-lbl"><span data-ic="power"></span><span>PWR</span></span>
+              <span class="pwr-read num"><span id="dock-power-val">50</span><span id="dock-maxpow-cap" class="cap"></span></span>
+            </div>
+            <div id="power-track" class="pwr-track" role="presentation">
+              <div id="pow-lock" class="pwr-lock" hidden></div>
+              <div id="pow-arc" class="pwr-fill" style="width:50%"></div>
+              <div class="pwr-ticks" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div id="pow-thumb" class="pwr-thumb" style="left:50%"></div>
+            </div>
+            <div class="pwr-btns">
+              <button type="button" class="pwr-step num" data-pwr-step="-5" title="Power -5">−5</button>
+              <button type="button" class="pwr-step num" data-pwr-step="-1" title="Power -1">−1</button>
+              <button type="button" class="pwr-step num" data-pwr-step="1" title="Power +1">+1</button>
+              <button type="button" class="pwr-step num" data-pwr-step="5" title="Power +5">+5</button>
+            </div>
             <input id="dock-power-slider" class="sr" type="range" min="0" max="100" step="1" value="50" aria-label="Fire power">
             <span id="dock-power-lock" hidden></span>
           </div>
@@ -422,7 +434,7 @@
     </div>
   </div>
 
-  <script src="js/vendor/peerjs.min.js?v=17"></script>
-  <script type="module" src="js/main.js?v=17"></script>
+  <script src="js/vendor/peerjs.min.js?v=18"></script>
+  <script type="module" src="js/main.js?v=18"></script>
 </body>
 </html>
