@@ -4,9 +4,9 @@ import {
   STAGE_W, STAGE_H,
   TANK_WIDTH, TANK_HEIGHT, TANK_HALF_W, TANK_HALF_H,
   TANK_PASY_LEFT, TANK_PASY_RIGHT, TANK_PASY_TOP, TANK_PASY_BOTTOM,
-  TANK_DEATH_EXPL_W, TANK_DEATH_EXPL_H,
+  TANK_DEATH_EXPL_W, TANK_DEATH_EXPL_H, TANK_DEATH_EXPL_DMG,
   SHIELD_RADIUS, SHIELD_TIERS, SOUNDS,
-  MAX_UPGRADE_LEVEL, LEADER_BOUNTY, getMaxPower,
+  MAX_UPGRADE_LEVEL, LEADER_BOUNTY, getMaxPower, calcBlastDamage,
 } from './constants.js';
 
 function hexIntToRgb(hex) {
@@ -200,7 +200,7 @@ export class Tank {
     if (absorbed > 0) {
       game?.vfx?.spawnPopup(this.x, this.y - 12, `-${absorbed}`, '#6fc3e0');
       if (attacker && attacker !== this) {
-        const pts = Math.round(absorbed * 40);
+        const pts = Math.round(absorbed * 45);
         attacker.data.score += pts;
         attacker.data.total_score += pts;
       }
@@ -248,13 +248,13 @@ export class Tank {
     game?.vfx?.spawnPopup(this.x, this.y - 2, `-${actualDmg}`, isFall ? '#e6c869' : '#f0675a');
 
     if (attacker && attacker !== this) {
-      const dmgPts = actualDmg * 100;
+      const dmgPts = actualDmg * 75;
       attacker.data.score += dmgPts;
       attacker.data.total_score += dmgPts;
       if (killed) {
         attacker.data.kills += 1;
-        attacker.data.score += 5000;
-        attacker.data.total_score += 5000;
+        attacker.data.score += 3500;
+        attacker.data.total_score += 3500;
 
         // Leader Bounty: eliminating the strict #1 scoreboard leader (> 0 pts) awards +$4,000
         if (game?.isScoreLeader?.(this.tankNumber)) {
@@ -432,12 +432,7 @@ export class Tank {
             const dx = this.x - other.x;
             const dy = this.y - other.y;
             const vzd = Math.sqrt(dx * dx + dy * dy);
-            let damg;
-            if (!other.shActive) {
-              damg = Math.round(TANK_DEATH_EXPL_W / ((vzd + 1) / 14));
-            } else {
-              damg = Math.round(TANK_DEATH_EXPL_W / ((vzd / 2 + 1) / 18));
-            }
+            const damg = calcBlastDamage(TANK_DEATH_EXPL_DMG, TANK_DEATH_EXPL_W, vzd);
             other.damage(damg, this, false, game);
           }
         }

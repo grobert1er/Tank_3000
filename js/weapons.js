@@ -1,6 +1,6 @@
 // Projectile ballistics, smoothed rollers (V1 downhill & V2 uphill), apex-split clusters, delayed air strike, and explosions
 
-import { STAGE_W, STAGE_H, WEAPONS, SUB_WEAPONS, SOUNDS } from './constants.js';
+import { STAGE_W, STAGE_H, WEAPONS, SUB_WEAPONS, SOUNDS, calcBlastDamage } from './constants.js';
 
 // 3-column smoothed terrain height sample so rollers don't detonate on 1px bumps
 export function rollerAvgTopY(terrain, cx) {
@@ -135,12 +135,9 @@ export class Projectile {
         const dx = this.x - tank.x;
         const dy = this.y - tank.y;
         const vzd = Math.sqrt(dx * dx + dy * dy);
-        let damg;
-        if (!tank.shActive) {
-          damg = Math.round(s.f6w / ((vzd + 1) / s.par4));
-        } else {
-          damg = Math.round(s.f6w / ((vzd / 2 + 1) / s.par5));
-        }
+        // Unified smooth blast damage: identical raw damage whether shielded or unshielded!
+        const baseDmg = s.dmg ?? Math.round(s.f6w * 0.6);
+        const damg = calcBlastDamage(baseDmg, s.f6w, vzd);
         tank.damage(damg, this.owner, false, game);
       }
     }
@@ -354,7 +351,7 @@ export class Projectile {
       (this.voy - this.g * this.t) <= -2.5
     ) {
       if (this.spec.kind === 'mirv') {
-        this._spawnShowerSubs(game, 5, 'missile_funky');
+        this._spawnShowerSubs(game, 5, 'shower_sub');
       } else {
         this._spawnShowerSubs(game, 7, 'bnuke_c');
       }

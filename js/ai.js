@@ -553,7 +553,7 @@ function aiPickWeaponAndPlan(tank, target, game, prof, threatenedStrike) {
     if (target.data.energy <= 22) {
       return { action: 'fire', gun: 0, sol: baseSol };
     }
-    if (target.data.energy <= 65 && guns[1] > 0 && (!prof.selfSafeCheck || baseSol.sim.selfDist >= 22)) {
+    if (target.data.energy <= 40 && guns[1] > 0 && (!prof.selfSafeCheck || baseSol.sim.selfDist >= 22)) {
       return { action: 'fire', gun: 1, sol: baseSol };
     }
   }
@@ -682,7 +682,7 @@ export function aiBuyInShop(slot, game) {
   const shieldTarget = tier >= 4 ? 2 : 1;
   const totalShields = pd.specials[3] + pd.specials[4] + pd.specials[5] + pd.specials[6];
   if (totalShields < shieldTarget && purchases < maxPurchases) {
-    const ammoReserve = (countMid() + countHeavy() < 2) ? 5500 : 0;
+    const ammoReserve = (countMid() + countHeavy() < 2) ? 5000 : 0;
     const shieldPref =
       tier >= 5 ? [6, 5, 4, 3] :
       tier >= 4 ? [5, 4, 3] :

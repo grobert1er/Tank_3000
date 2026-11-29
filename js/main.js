@@ -5,7 +5,7 @@ import {
   STAGE_W, STAGE_H, FPS, FRAME_MS,
   PLAYER_COLORS, AI_DIFFICULTIES, AI_DIFFICULTY_LABELS,
   WEAPONS, SPECIALS, SHIELD_TIERS, getMaxPower,
-  MAX_UPGRADE_LEVEL, REPAIR_HEAL_AMOUNT, TANK_HALF_H,
+  MAX_UPGRADE_LEVEL, REPAIR_HEAL_AMOUNT, ENERGY_UPGRADE_STEP,
   ROUND_BASE_STIPEND, ROUND_WIN_BONUS,
 } from './constants.js';
 import { IC, weaponIcon, specialIcon, bar, pips, fmt } from './ui/icons.js';
@@ -35,11 +35,24 @@ function uiZoomFor(w, h) {
   return Math.min(1.25, Math.max(0.6, Math.min(w / 1280, h / 800)));
 }
 
-// Weapon stats shown as gauges, all derived from the real WEAPONS data and the damage formula of
-// weapons.js (_bum): damage = f6w / ((distance + 1) / par4). "Direct hit" uses distance = TANK_HALF_H.
+// Weapon stats shown as gauges, derived directly from the unified WEAPONS damage/blast/crater specs
 function weaponStats(w) {
+  let barDmg = w.dmg || 24;
+  let dmgLabel = String(barDmg);
+  let dmgTip = `Direct-hit damage (${barDmg})`;
+  if (w.kind === 'funky') {
+    barDmg = Math.round(w.dmg + (w.subCount || 5) * (w.subDmg || 24) * 0.6);
+    dmgLabel = `${w.dmg}+`;
+    dmgTip = `${w.dmg} direct + ${w.subCount}×${w.subDmg} magma bombs`;
+  } else if (w.subCount && w.subDmg) {
+    barDmg = Math.round(w.subDmg * Math.min(w.subCount, 3.6));
+    dmgLabel = `${w.subCount}×${w.subDmg}`;
+    dmgTip = `${w.subCount} warheads × ${w.subDmg} direct damage each`;
+  }
   return {
-    dmg: Math.round(w.f6w / ((TANK_HALF_H + 1) / w.par4)),
+    dmg: barDmg,
+    dmgLabel,
+    dmgTip,
     blast: Math.round(w.f6w),
     crater: Math.round(w.par1),
   };
@@ -49,11 +62,11 @@ const WEAPON_STAT_MAX = WEAPONS.reduce((m, w) => {
   return { dmg: Math.max(m.dmg, st.dmg), blast: Math.max(m.blast, st.blast), crater: Math.max(m.crater, st.crater) };
 }, { dmg: 1, blast: 1, crater: 1 });
 
-// Gauge rows (icon, 0..1 fill, colour, value). Damage spans 23..992, so its bar uses a square-root scale.
+// Gauge rows (icon, 0..1 fill, colour, label, tooltip)
 function weaponStatRows(w) {
   const st = weaponStats(w);
   return [
-    [IC.burst, Math.sqrt(st.dmg / WEAPON_STAT_MAX.dmg), 'var(--fire-500)', st.dmg, 'Direct-hit damage'],
+    [IC.burst, st.dmg / WEAPON_STAT_MAX.dmg, 'var(--fire-500)', st.dmgLabel, st.dmgTip],
     [IC.target, st.blast / WEAPON_STAT_MAX.blast, 'var(--gold-500)', st.blast, 'Blast width'],
     [IC.dig, st.crater / WEAPON_STAT_MAX.crater, 'var(--olive-200)', st.crater, 'Crater depth'],
   ];
@@ -69,21 +82,23 @@ function weaponTraits(w) {
 }
 
 // Permanent upgrades: value at a given level, from the real formulas
-// energy (game.js _prepareRoundData): max HP = 100 + 10 * level
+// energy (game.js _prepareRoundData): max HP = 100 + ENERGY_UPGRADE_STEP * level
 // armor (tank.js damage): damage taken x 100 / (100 + 20 * level) -> shown as % blocked
 // engine (tank.js move): fuel per step = 1 / (level + 1) -> shown as range multiplier x(level + 1)
 // hill move (tank.js move): climb = 0.5 + level -> shown as climb height
 const UPGRADE_VALUE = {
-  8: (lv) => ({ icon: IC.heart, text: String(100 + lv * 10) }),
+  8: (lv) => ({ icon: IC.heart, text: String(100 + lv * ENERGY_UPGRADE_STEP) }),
   9: (lv) => ({ icon: IC.shield, text: `-${Math.round(100 - 10000 / (100 + 20 * lv))}%` }),
   10: (lv) => ({ icon: IC.fuel, text: `×${lv + 1}` }),
   11: (lv) => ({ icon: IC.climb, text: String(0.5 + lv) }),
 };
 
+const MAX_SHIELD_ENERGY = SHIELD_TIERS[4].maxEnergy;
+
 // Effect chip of a consumable special (real values only)
 function specialEffect(i) {
   const s = SPECIALS[i];
-  if (s.shieldMax) return { icon: IC.shield, text: String(s.shieldMax), frac: s.shieldMax / 250 };
+  if (s.shieldMax) return { icon: IC.shield, text: String(s.shieldMax), frac: s.shieldMax / MAX_SHIELD_ENERGY };
   if (i === 1) return { icon: IC.heart, text: `+${REPAIR_HEAL_AMOUNT}` };
   return null;
 }
@@ -1195,7 +1210,7 @@ async function boot() {
       btn.className = 'shield-tier-btn';
       btn.disabled = disabled;
       btn.title = `${tierNames[tier]} shield`;
-      btn.innerHTML = `${IC.shield}${bar(info.maxEnergy / 250, 'var(--olive-200)')}<span class="num">${info.maxEnergy}</span><b class="num">${count}</b>`;
+      btn.innerHTML = `${IC.shield}${bar(info.maxEnergy / MAX_SHIELD_ENERGY, 'var(--olive-200)')}<span class="num">${info.maxEnergy}</span><b class="num">${count}</b>`;
       btn.addEventListener('click', () => {
         game.activateShield(tier);
         closePopovers();

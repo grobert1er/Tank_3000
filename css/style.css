@@ -204,9 +204,9 @@ kbd.wide { min-width: 96px; }
 @keyframes swapIn { from { transform: scale(.4) rotate(-20deg); opacity: 0; } }
 .wicon svg.i { width: 46px; height: 46px; }
 .ammo { position: absolute; right: -7px; bottom: -7px; background: var(--lime-500); color: #1b2210; font: 700 14px var(--f-ui); border-radius: 99px; padding: 1px 7px; }
-.wmeta { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 134px; min-width: 0; }
+.wmeta { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 140px; min-width: 0; }
 .wname { font: 700 14px var(--f-ui); color: var(--olive-50); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
-.wst { display: grid; grid-template-columns: 14px 1fr 30px; gap: 3px 6px; align-items: center; font: 700 13px var(--f-ui); }
+.wst { display: grid; grid-template-columns: 14px 1fr 36px; gap: 3px 6px; align-items: center; font: 700 12.5px var(--f-ui); }
 .wst svg.i { width: 14px; height: 14px; color: var(--olive-300); }
 .wst .bar { height: 5px; }
 .wst .num { text-align: right; }

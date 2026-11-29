@@ -3,7 +3,8 @@
 import {
   STAGE_W, STAGE_H, FPS,
   PLAYER_COLORS, WEAPONS, SPECIALS, SOUNDS,
-  MAX_UPGRADE_LEVEL, REPAIR_HEAL_AMOUNT, ROUND_BASE_STIPEND, ROUND_WIN_BONUS,
+  MAX_UPGRADE_LEVEL, REPAIR_HEAL_AMOUNT, ENERGY_UPGRADE_STEP,
+  ROUND_BASE_STIPEND, ROUND_WIN_BONUS,
   SUDDEN_DEATH_TURN, getMaxPower, createInitialTankData,
 } from './constants.js';
 import { RNG } from './rng.js';
@@ -335,7 +336,7 @@ export class TankGame {
     for (const pd of this.playerData) {
       pd.live = true;
       const energyLvl = Math.min(MAX_UPGRADE_LEVEL, pd.specials[8] || 0);
-      pd.max_energy = 100 + energyLvl * 10;
+      pd.max_energy = 100 + energyLvl * ENERGY_UPGRADE_STEP;
       pd.energy = pd.max_energy;
       pd.fuel = pd.specials[2];
     }
